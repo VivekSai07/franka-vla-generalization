@@ -9,7 +9,7 @@
   Caveats: 0.89 epoch against A2's 5.0; spatial and lighting levels lie inside G1's training ranges by design. [Report](docs/GEN_G1_20261115.md) · [collection](docs/GEN_G1_COLLECTION_20261111.md).
   **Open, the user decides:** G2 (recovery; its start condition holds: both disturbance levels fail the bar); a continuation of G1 training from 126,900 as a separate
   one-variable run (more exposure, aimed at `five` distractors and `low_angle`); the chain ran from `.worktrees/g1-eval` (keep until the report is merged).
-  Keep `outputs/train/xvla_g1_rand_v1/` (with `resume/`) and its gate folders. **Disk (2026-11-18): 127 GB free (85%) after the user cleared `/var/log/syslog` (it had reached 89 GB); re-measure before every long run.**
+  G1's `resume/` was deleted 2026-11-19 and the G1 axis is staged as `outputs/downloads_20261119/gen_g1/` for Windows (verified on RTX); until the user confirms the Windows copy, keep the other checkpoints, `training_state.pt` and the gate folders. **Disk (2026-11-18): 127 GB free (85%) after the user cleared `/var/log/syslog` (it had reached 89 GB); re-measure before every long run.**
 - **G0 done (2026-11-10): no axis is held by A2 or A0; spatial collapses.** Paired drops (points), A2 / A0: background 7.0 / 16.9, lighting 16.9 / 19.7,
   distractors 36.2 / 31.9, disturbance 38.6 / 31.4, **spatial 88.7 / 77.5 (4/142 and 3/142 successes)**; nominal 91.5% / 79.6%. The prediction hit 2 of 9
   ranges (appearance over-predicted, geometry under-predicted, FAILURES #72). [Report](docs/GEN_G0_20261110.md) · [RESULTS.md](docs/RESULTS.md).

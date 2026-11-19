@@ -177,8 +177,7 @@ the pinned image above on MuJoCo 3.13.0.
   [GEN_G0_20261110.md](GEN_G0_20261110.md). *G1 collection* (`experiments/gen_g1_data/`, sealed, fork do not edit): 16 shard containers pinned to 3 cores each
   (`LP_NUM_THREADS=3`), the P2 pattern; 96-attempt expert gate, then a pre-registered lemon-only gate; 3,000 episodes, 33 GB at `outputs/gen_g1_data/g1_20261110`. Report:
   [GEN_G1_COLLECTION_20261111.md](GEN_G1_COLLECTION_20261111.md). *G1 training* (`experiments/xvla_g1_rand/`, admission image, no simulator): P2's gates, run from the detached worktree
-  `.worktrees/g1-run` through `scripts/xvla_g1_night.sh fresh|resume|check|status "<deadline>"`; 126,900 updates took 30.7 h with one resume; keep the run folder, `resume/` and the
-  gate folders if a continuation is possible. *G1 evaluation* (arm A1, `experiments/vla_inputs_arm_xvla_g1/`): `scripts/gen_g1_eval.sh` is a fork of `gen_eval.sh` (the original's frozen tests
+  `.worktrees/g1-run` through `scripts/xvla_g1_night.sh fresh|resume|check|status "<deadline>"`; 126,900 updates took 30.7 h with one resume; `resume/` was deleted 2026-11-19 (no continuation from snapshots); the axis is archived in the bundle `outputs/downloads_20261119/gen_g1/`. *G1 evaluation* (arm A1, `experiments/vla_inputs_arm_xvla_g1/`): `scripts/gen_g1_eval.sh` is a fork of `gen_eval.sh` (the original's frozen tests
   refuse any arm but A0/A2/A3), `scripts/gen_g1_chain.sh` runs prepare, smoke, selection (six candidates at once, one 8-core worker each), select, benchmark at the winner and at
   101,520, `experiments/gen_g1_compare`, then M0's comparison tier, detached (`setsid nohup`, a COPY of the script), resumable, polled with `docker ps`; stops when free disk is
   under 40 GB or the GPU is held by another job. **Every container of this arm mounts `outputs/gen_g1_data` read-only** (the arm binds G1's signals). Measured: selection 251 min,
@@ -394,7 +393,7 @@ sha256 `15690c71…` and `f512d59d…`, the latter pinned by M3's `result.json` 
 **Reclaimed 2026-11-18 (user instruction, per path; free 112 to 129 GiB, 17 GB):** the pilot campaigns `outputs/vla_inputs_eval/m0_pilot_night1_20261102` (7.2 GB),
 `m0_pilot_dry2_20261102` (6.6 GB) and `m0_pilot_dry_20261101` (3.3 GB), and the two bundles `outputs/downloads_20261105/vla_inputs_m3` and `outputs/downloads_20261103/vla_inputs_m2`.
 **The bundles freed about nothing** (they are hardlinks, see above: 34 + 10 GB listed by `du`, the free-space gain equals the pilots' 17 GB); what was lost is their own files only: READMEs,
-the gate `result.json` copies and the upload staging. No copy of either bundle was found on `/media/data1` or recorded off the machine. The checkpoints, P2 data and S0 sidecar they
+the gate `result.json` copies and the upload staging. No copy of either bundle was found on `/media/data1`; `TODO.md` records M2's bundle as transferred to Windows and M3's transfer as under way (completion not recorded), so Windows probably holds them (not checked). The checkpoints, P2 data and S0 sidecar they
 linked are intact under `outputs/train`, `outputs/props_p2_data` and `outputs/vla_inputs_signals`. The pilot decisions are in the dated docs. Worktrees removed the same day (all clean, all
 merged, branches kept): `feat-g1`, `feat-g1-eval`, `feat-generalization`, `feat-vla-inputs`, `feat-vla-inputs-m3`, `m2-eval`, `m2-run`, `m3-eval`, `m3-run`, `pilot-run`; kept: `g0-eval`, `g1-eval`,
 `g1-run`, `m1-run`, and the two worktrees of the unmerged branches `feat/vla-inputs-m1` and `feat/vla-inputs-pilots`.
@@ -411,7 +410,7 @@ Storage census below for what is safe to reclaim.
 
 **This census predates the reclaims above (2026-10-17 to 2026-11-18): many datasets and checkpoints listed below no longer exist on RTX (see the reclaim notes), and it does not list the
 VLA inputs programme or G0/G1.** Added since: `outputs/gen_g1_data/g1_20261110` (G1, sealed, 33 GB, only copy, seal `845ac940…`) with its pilot, gate, lemon-gate and sheet folders;
-`outputs/train/xvla_g1_rand_v1` (50 GB incl. 20 GB of `resume/` snapshots, plus `_preflight` and `_resumeproof` at 23 GB each, `_admission`, `_equivalence`, `_m2equivalence`);
+`outputs/train/xvla_g1_rand_v1` (30 GB; its 20 GB `resume/` was deleted 2026-11-19), plus `_preflight` and `_resumeproof` at 23 GB each, `_admission`, `_equivalence`, `_m2equivalence`);
 `outputs/gen_g0/g0_20261109` (G0 and G1 evaluation campaign, 6.6 GB: A0, A2, A1 arms, plan, feasibility, final); `outputs/vla_inputs_eval/m0_20261030` (M0 campaign, now also arm A1's
 comparison tier); `outputs/train/xvla_p2_force_v1` and `xvla_p2_force_box_v1` (20 GB each, A2 and A3).
 
@@ -500,7 +499,7 @@ and commit it, all as described in
 
 - `datasets/` — deleting the pilot manifest permanently broke `local_varied` provenance
 - any sealed dataset under `outputs/`, including `outputs/gen_g1_data/g1_20261110` (the only copy)
-- `outputs/train/xvla_g1_rand_v1` (with `resume/`) and its gate folders while a continuation from update 126,900 is possible; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's)
+- `outputs/downloads_20261119/gen_g1/` until the Windows copy is hash-verified; `outputs/train/xvla_g1_rand_v1` checkpoints 126,900 and 101,520 (the evaluated ones) and its gate `result.json` files; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's)
 
 - any `*_preflight/result.json` whose run report records `scratch_result_sha256`
 - any file in a contract's `SOURCE_FILES`, or reachable from `provenance()`, **while a run is live**

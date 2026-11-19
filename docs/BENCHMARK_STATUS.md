@@ -1,10 +1,21 @@
 # Franka benchmark: start here
 
+## G1 resume deleted, G1 bundle staged for Windows - 2026-11-19
+
+At the user's instruction `outputs/train/xvla_g1_rand_v1/resume` (two snapshots, 122,200 and 124,800; 20 GB) was deleted after checking that `step_126900/model.safetensors` still
+matches its marker (`ec31dbaf3c5f`); free space 109 to 129 GB. G1's continuation is therefore no longer possible from snapshots (a continuation needs a new contract anyway). The G1 axis was staged
+as a hardlinked bundle `outputs/downloads_20261119/gen_g1/` (zero extra disk; 68 GB apparent: sealed dataset root 33 GB, all seven checkpoints without optimizer state 23 GB, G0 and M0
+evaluation campaigns with every trial, training and gate records, base model, a source snapshot at `10c02b5`, a stdlib verifier). `verify_bundle.py` passed on RTX (7 weights, the seal fingerprint over
+15,011 files, plan digest, base model, 4,284 + 1,719 trials, 10 A1 stage results) and every dataset and checkpoint file is the same inode as its original. **Not built: a bundle-only re-evaluation
+entry point.** Nothing else was deleted; the intermediate checkpoints (1, 50,760, 76,140, 88,830, 114,210), `step_126900/training_state.pt` and the heavy parts of `_preflight` and `_resumeproof`
+stay until the Windows copy is hash-verified and the user names the paths.
+
+
+
 ## Disk reclaimed - 2026-11-18
 
 At the user's instruction, per path: `outputs/downloads_20261105/vla_inputs_m3` (34 GB), `outputs/downloads_20261103/vla_inputs_m2` (10 GB) and the pilot campaigns
-`outputs/vla_inputs_eval/m0_pilot_night1_20261102`, `m0_pilot_dry2_20261102`, `m0_pilot_dry_20261101` (17 GB) were deleted; free space 112 GB to 129 GB, i.e. 17 GB: **the two bundles are hardlinks and freed nothing** (corrected the same day, FAILURES #76; only the pilots' 17 GB were real). No copy of the two bundles was found on
-`/media/data1` and no off-machine copy is recorded, so the re-evaluation bundles of M2 and M3 (README, gate `result.json` copies, upload staging) no longer exist; the checkpoints, the
+`outputs/vla_inputs_eval/m0_pilot_night1_20261102`, `m0_pilot_dry2_20261102`, `m0_pilot_dry_20261101` (17 GB) were deleted; free space 112 GB to 129 GB, i.e. 17 GB: **the two bundles are hardlinks and freed nothing** (corrected the same day, FAILURES #76; only the pilots' 17 GB were real). No copy of the two bundles was found on `/media/data1`; `TODO.md` records M2's bundle as transferred to Windows and M3's transfer as under way on 2026-11-06 (completion not recorded), so Windows probably holds them, which I did not check. The bundles' own files (README, gate `result.json` copies, upload staging) no longer exist on RTX; the checkpoints, the
 P2 data and S0 sidecar they pointed at are still under `outputs/train/xvla_p2_force*_v1`, `outputs/props_p2_data` and `outputs/vla_inputs_signals`. `docs/OPERATIONS.md` still names the two
 bundles (lines 135, 368, 376; left alone, it holds the user's uncommitted edit). The pilot decisions are recorded in the dated docs, not in those folders.
 

@@ -59,3 +59,5 @@ b6e22965…5d2`), never from A2's. Checkpoints (model sha256 prefix): 1 `ad68729
 tier only. The run folder, `resume/` (about 20 GB of snapshots) and the five gate folders (`_admission`, `_preflight`, `_resumeproof`,
 `_equivalence`, `_m2equivalence`) are kept because the user may continue training from update 126,900 later; that continuation changes a second
 variable (more exposure), the LR schedule already sits at its floor there, so it would be a new run with its own contract, not a `--resume`.
+
+**Update 2026-11-19:** `resume/` was deleted at the user's instruction (G2 trains on the union of G1's sealed data and a new recovery set, not from a continuation), and the G1 axis was staged as the hardlinked bundle `outputs/downloads_20261119/gen_g1/` for Windows (hash-verified on RTX). The rest of this section describes the state on 2026-11-13.
