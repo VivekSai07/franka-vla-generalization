@@ -393,7 +393,7 @@ sha256 `15690c71…` and `f512d59d…`, the latter pinned by M3's `result.json` 
 **Reclaimed 2026-11-18 (user instruction, per path; free 112 to 129 GiB, 17 GB):** the pilot campaigns `outputs/vla_inputs_eval/m0_pilot_night1_20261102` (7.2 GB),
 `m0_pilot_dry2_20261102` (6.6 GB) and `m0_pilot_dry_20261101` (3.3 GB), and the two bundles `outputs/downloads_20261105/vla_inputs_m3` and `outputs/downloads_20261103/vla_inputs_m2`.
 **The bundles freed about nothing** (they are hardlinks, see above: 34 + 10 GB listed by `du`, the free-space gain equals the pilots' 17 GB); what was lost is their own files only: READMEs,
-the gate `result.json` copies and the upload staging. No copy of either bundle was found on `/media/data1`; `TODO.md` records M2's bundle as transferred to Windows and M3's transfer as under way (completion not recorded), so Windows probably holds them (not checked). The checkpoints, P2 data and S0 sidecar they
+the gate `result.json` copies and the upload staging. No copy of either bundle was found on `/media/data1`; the user confirmed on 2026-11-21 that both the M2 and M3 bundles are on Windows. The checkpoints, P2 data and S0 sidecar they
 linked are intact under `outputs/train`, `outputs/props_p2_data` and `outputs/vla_inputs_signals`. The pilot decisions are in the dated docs. Worktrees removed the same day (all clean, all
 merged, branches kept): `feat-g1`, `feat-g1-eval`, `feat-generalization`, `feat-vla-inputs`, `feat-vla-inputs-m3`, `m2-eval`, `m2-run`, `m3-eval`, `m3-run`, `pilot-run`; kept: `g0-eval`, `g1-eval`,
 `g1-run`, `m1-run`, and the two worktrees of the unmerged branches `feat/vla-inputs-m1` and `feat/vla-inputs-pilots`.
