@@ -36,13 +36,13 @@
   exact McNemar p = 6.1e-13, amended-Holm p = 2.4e-12, criterion met (matched phase 101,520 vs 101,520: +9.4 [7.0, 11.9]).
   The prediction (0 to +4, probably not significant) was wrong; never-lifted fell 33 → 0. Oracle box, one seed, box given force.
   [Report](docs/VLA_INPUTS_M3_20261105.md) · [RESULTS.md](docs/RESULTS.md). **M3b, specified and approved 2026-11-05, is done (first bullet):** [spec](docs/superpowers/specs/2026-11-05-vla-inputs-m3b-predicted-box-design.md) · [plan](docs/superpowers/plans/2026-11-05-vla-inputs-m3b-predicted-box.md). M4 stays on these 573 layouts if it is built, judged on the same A2-to-A3 scale. The M3 download bundle is
-  staged for Windows (`outputs/downloads_20261105/vla_inputs_m3/`, verified; the user was transferring it on 2026-11-06; completion not recorded here). The M3 training output keeps its 6 checkpoints (the resume snapshots, `training_state.pt` and `step_000001` were deleted on the user's go-ahead before 2026-11-09); `step_101520` is A3, M3b's policy: keep it. Delete nothing else without the user.
+  staged for Windows (`outputs/downloads_20261105/vla_inputs_m3/`, verified; transferred, confirmed by the user 2026-11-21; the RTX copy was deleted 2026-11-18). The M3 training output keeps its 6 checkpoints (the resume snapshots, `training_state.pt` and `step_000001` were deleted on the user's go-ahead before 2026-11-09); `step_101520` is A3, M3b's policy: keep it. Delete nothing else without the user.
 
 - **M2 done and evaluated (2026-11-03):** force/torque in the state raises success on M0's comparison tier from 78.7% (A0,
   451/573) to 91.3% (checkpoint 88,830, p = 1.1e-10) and 90.2% (matched-phase 101,520); one training seed. The pre-run
   prediction (small or no effect) was wrong; the 10,000-update force pilot (+3.2, dropped) under-called it.
   [Report](docs/VLA_INPUTS_M2_20261103.md) · [RESULTS.md](docs/RESULTS.md). **Open:** a second training seed for A2 would bound
-  seed-to-seed variation; M3 and M3b are done, M4 and M1 (pi0.5) are not started. Disk: the M2 run keeps 6 checkpoints (3.3 GB each; its M2 bundle was transferred, the resume snapshots and `training_state.pt` were deleted before 2026-11-09), delete nothing else without the user.
+  seed-to-seed variation; M3 and M3b are done, M4 and M1 (pi0.5) are not started. Disk: the M2 run keeps 6 checkpoints (3.3 GB each; its M2 bundle is on Windows (confirmed 2026-11-21; the RTX copy was deleted 2026-11-18), the resume snapshots and `training_state.pt` were deleted before 2026-11-09), delete nothing else without the user.
 
 - **M3 redesigned and approved (user, 2026-11-03); built, tested and merged into `main` the same day (`d4752a4`); trained 2026-11-03 to 11-05 (126,900 updates) and evaluated 2026-11-05 (above)**
   (branch `feat/vla-inputs-m3` merged; training worktree `.worktrees/m3-run`, evaluation worktree `.worktrees/m3-eval` (both removed 2026-11-18); the overlay PNGs were approved by the user; training output `outputs/train/xvla_p2_force_box_v1`): the target's box is **drawn on both camera images** (magenta 4 px band,
