@@ -272,7 +272,7 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
 
 76. **Disk was "recovered" by deleting files that were hardlinks, and I had recommended it.** After G1 I listed `outputs/downloads_*/vla_inputs_m2` and `_m3` (13 + 21 GB by `du`) as reclaimable;
     `docs/OPERATIONS.md` already said `outputs/downloads_*` are hardlinks of files under `outputs/train/`. The user deleted them on my list: free space rose by 17 GB, exactly the three pilot campaigns
-    deleted with them, and the bundles' own files (READMEs, gate `result.json` copies, upload staging) were lost from RTX for nothing (M2's bundle had already been transferred to Windows, M3's was under way, so the loss is probably only on RTX; not checked). **Lesson:** `du` on a hardlinked tree counts the data once per path;
+    deleted with them, and the bundles' own files (READMEs, gate `result.json` copies, upload staging) were lost from RTX for nothing (both bundles were already on Windows, confirmed by the user on 2026-11-21, so nothing was lost overall). **Lesson:** `du` on a hardlinked tree counts the data once per path;
     check `stat -c %h` or the storage notes before quoting a size as recoverable, and say what unique files a deletion loses, not only how big the tree looks.
 
 75. **G1's best result is an interpolation, and the prediction hedged the wrong way.** A1 scores 136/142 on spatial against A2's 4/142, and the R4 prediction
