@@ -398,7 +398,17 @@ linked are intact under `outputs/train`, `outputs/props_p2_data` and `outputs/vl
 merged, branches kept): `feat-g1`, `feat-g1-eval`, `feat-generalization`, `feat-vla-inputs`, `feat-vla-inputs-m3`, `m2-eval`, `m2-run`, `m3-eval`, `m3-run`, `pilot-run`; kept: `g0-eval`, `g1-eval`,
 `g1-run`, `m1-run`, and the two worktrees of the unmerged branches `feat/vla-inputs-m1` and `feat/vla-inputs-pilots`.
 
-**Disk.** As of 2026-11-18: 879 GB total, **127 GB free (85% full)**. `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
+**Reclaimed 2026-12-03 (user instruction, per path; free 71 to 163 GiB, 97.5 GB counted):** G1's scratch gates, the heavy folders `checkpoints/` and `resume/` of `outputs/train/xvla_g1_rand_v1_preflight`
+and `_resumeproof` (49 GB; their `result.json` and claim files stay, and are copied into the G1 bundle), `outputs/train/xvla_g1_rand_v1/checkpoints/step_126900/training_state.pt` (7 GB); A3's checkpoints
+50,760, 76,140, 88,830, 114,210 and 126,900 (`xvla_p2_force_box_v1` keeps `step_101520`, M3b's policy; all six are in the M3 bundle on Windows); A2's checkpoints 50,760, 76,140, 101,520, 114,210 and 126,900
+(`xvla_p2_force_v1` keeps `step_088830`, the control of G0 and G1; the M2 bundle on Windows holds 88,830, 101,520 and 126,900, so **A2's 50,760, 76,140 and 114,210 now exist nowhere**); and the non-generalization
+outputs `props_p1_data` (sealed P1 dataset, 3.2 GB, on the Hub and Windows), `xvla_props_p1_eval_browse`, `xvla_props_p2_retest`, `implementation` and `diagnostics` (3 GB). Every target was checked for hardlinks
+(none) and the kept weights were re-hashed against their markers first. Consequences: A2's and A3's `verify_checkpoints` and M0's `compare` for A2 and A3 cannot pass on RTX any more (their results and
+the G0 and G1 comparisons are unaffected: `gen_g1_compare` reads stored stage results and verifies the arm closures, not the weights); P1 training, evaluation and tests cannot run here. Not deleted although offered: the 2.5 GB of
+old pre-props run records `outputs/train/xvla_franka_stacking_*` and `xvla_props_p1_v1` (metrics and result files only, the only record of those runs). Not touched: `~/humanoidVLA` (106 GB), `~/dume-vlm-sim-poc` (61 GB) and
+`~/.cache/huggingface` (17 GB), the user's other projects.
+
+**Disk.** As of 2026-12-03: 879 GB total, **163 GB free (81% full)** after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
 the user cleared it (2.8 MB on 2026-11-18). It has refilled this way before (2026-10-22, 2026-11-08): re-measure `df -h /` and `ls -la /var/log/syslog*` before every long run.
 (Older figures, kept for history:) As of 2026-10-17: 879 GB total, **248 GB free (71% full)** after the reclaim below (it was 59 GB, 94%; 203 GB before the
 P1/P2 intermediates went).

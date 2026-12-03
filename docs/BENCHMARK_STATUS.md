@@ -1,5 +1,15 @@
 # Franka benchmark: start here
 
+## Disk reclaimed, 97.5 GB - 2026-12-03
+
+Free space was 71 GB (92%) with G2 ahead. At the user's instruction, per item: G1's `_preflight` and `_resumeproof` heavy folders (49 GB, result files kept), G1's `step_126900/training_state.pt` (7 GB),
+A3's checkpoints except 101,520 (17.6 GB), A2's except 88,830 (17.6 GB) and the non-generalization outputs `props_p1_data`, `xvla_props_p1_eval_browse`, `xvla_props_p2_retest`, `implementation`, `diagnostics`
+(about 6 GB); free 163 GB. Hardlink-checked, kept weights re-hashed. **A2's checkpoints 50,760, 76,140 and 114,210 are now lost** (never in a bundle); A3's and A2's other checkpoints are in the M3 and M2 bundles on Windows.
+Still pending: G1's intermediate checkpoints (17.6 GB), deleted only after the user's G1 bundle copy is hash-verified (the bundle copy has to go with them, since they are hardlinked). `humanoidVLA` and `dume-vlm-sim-poc`
+(the user's other projects, 167 GB) were not touched. Details and consequences: `docs/OPERATIONS.md`, Storage.
+
+
+
 ## G1 resume deleted, G1 bundle staged for Windows - 2026-11-19
 
 At the user's instruction `outputs/train/xvla_g1_rand_v1/resume` (two snapshots, 122,200 and 124,800; 20 GB) was deleted after checking that `step_126900/model.safetensors` still
