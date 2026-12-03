@@ -1,5 +1,10 @@
 # Franka benchmark: start here
 
+## G1 archive verified on Windows, intermediate checkpoints deleted - 2026-12-03
+
+The user's Windows copy of the G1 bundle passed `verify_bundle.py` there (seven weights, the dataset fingerprint `845ac940…` over 15,011 files, plan digest, base model, 4,284 + 1,719 trials, 10 A1 stage results: ALL CHECKS PASSED).
+Then G1's checkpoints 1, 50,760, 76,140, 88,830 and 114,210 and the RTX staging bundle were deleted (17.7 GB; free 163 to 227 GB); `xvla_g1_rand_v1` keeps 126,900 and 101,520 (re-hashed OK). The sealed dataset stays on RTX for G2.
+
 ## Disk reclaimed, 97.5 GB - 2026-12-03
 
 Free space was 71 GB (92%) with G2 ahead. At the user's instruction, per item: G1's `_preflight` and `_resumeproof` heavy folders (49 GB, result files kept), G1's `step_126900/training_state.pt` (7 GB),

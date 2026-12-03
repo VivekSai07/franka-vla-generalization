@@ -61,3 +61,4 @@ tier only. The run folder, `resume/` (about 20 GB of snapshots) and the five gat
 variable (more exposure), the LR schedule already sits at its floor there, so it would be a new run with its own contract, not a `--resume`.
 
 **Update 2026-11-19:** `resume/` was deleted at the user's instruction (G2 trains on the union of G1's sealed data and a new recovery set, not from a continuation), and the G1 axis was staged as the hardlinked bundle `outputs/downloads_20261119/gen_g1/` for Windows (hash-verified on RTX). The rest of this section describes the state on 2026-11-13.
+**Update 2026-12-03:** the bundle was transferred and hash-verified on Windows, then the RTX staging copy and G1's intermediate checkpoints were deleted; only checkpoints 126,900 and 101,520 remain on RTX.

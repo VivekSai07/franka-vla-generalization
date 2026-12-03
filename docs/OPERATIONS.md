@@ -177,7 +177,7 @@ the pinned image above on MuJoCo 3.13.0.
   [GEN_G0_20261110.md](GEN_G0_20261110.md). *G1 collection* (`experiments/gen_g1_data/`, sealed, fork do not edit): 16 shard containers pinned to 3 cores each
   (`LP_NUM_THREADS=3`), the P2 pattern; 96-attempt expert gate, then a pre-registered lemon-only gate; 3,000 episodes, 33 GB at `outputs/gen_g1_data/g1_20261110`. Report:
   [GEN_G1_COLLECTION_20261111.md](GEN_G1_COLLECTION_20261111.md). *G1 training* (`experiments/xvla_g1_rand/`, admission image, no simulator): P2's gates, run from the detached worktree
-  `.worktrees/g1-run` through `scripts/xvla_g1_night.sh fresh|resume|check|status "<deadline>"`; 126,900 updates took 30.7 h with one resume; `resume/` was deleted 2026-11-19 (no continuation from snapshots); the axis is archived in the bundle `outputs/downloads_20261119/gen_g1/`. *G1 evaluation* (arm A1, `experiments/vla_inputs_arm_xvla_g1/`): `scripts/gen_g1_eval.sh` is a fork of `gen_eval.sh` (the original's frozen tests
+  `.worktrees/g1-run` through `scripts/xvla_g1_night.sh fresh|resume|check|status "<deadline>"`; 126,900 updates took 30.7 h with one resume; `resume/` was deleted 2026-11-19 (no continuation from snapshots); the axis is archived on Windows (the staged bundle `outputs/downloads_20261119/gen_g1/` was deleted 2026-12-03 after the Windows copy was hash-verified there). *G1 evaluation* (arm A1, `experiments/vla_inputs_arm_xvla_g1/`): `scripts/gen_g1_eval.sh` is a fork of `gen_eval.sh` (the original's frozen tests
   refuse any arm but A0/A2/A3), `scripts/gen_g1_chain.sh` runs prepare, smoke, selection (six candidates at once, one 8-core worker each), select, benchmark at the winner and at
   101,520, `experiments/gen_g1_compare`, then M0's comparison tier, detached (`setsid nohup`, a COPY of the script), resumable, polled with `docker ps`; stops when free disk is
   under 40 GB or the GPU is held by another job. **Every container of this arm mounts `outputs/gen_g1_data` read-only** (the arm binds G1's signals). Measured: selection 251 min,
@@ -408,7 +408,9 @@ the G0 and G1 comparisons are unaffected: `gen_g1_compare` reads stored stage re
 old pre-props run records `outputs/train/xvla_franka_stacking_*` and `xvla_props_p1_v1` (metrics and result files only, the only record of those runs). Not touched: `~/humanoidVLA` (106 GB), `~/dume-vlm-sim-poc` (61 GB) and
 `~/.cache/huggingface` (17 GB), the user's other projects.
 
-**Disk.** As of 2026-12-03: 879 GB total, **163 GB free (81% full)** after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
+**Reclaimed 2026-12-03, second step (G1 bundle verified on Windows; free 163 to 227 GiB):** G1's intermediate checkpoints 1, 50,760, 76,140, 88,830 and 114,210 and the staged bundle `outputs/downloads_20261119/gen_g1/` (17.7 GB counted: they were hardlinked in both places). `xvla_g1_rand_v1` keeps 126,900 and 101,520 (re-hashed); the sealed G1 dataset is untouched. The only full G1 archive is now the Windows copy (every weight, the dataset root, both evaluation campaigns, a source snapshot at `10c02b5`); its `verify_bundle.py` passed there with the expected hashes. Note the Windows folder is nested one level (`gen_g1\gen_g1`).
+
+**Disk.** As of 2026-12-03: 879 GB total, **227 GB free (73% full)** (163 GB before the second step) after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
 the user cleared it (2.8 MB on 2026-11-18). It has refilled this way before (2026-10-22, 2026-11-08): re-measure `df -h /` and `ls -la /var/log/syslog*` before every long run.
 (Older figures, kept for history:) As of 2026-10-17: 879 GB total, **248 GB free (71% full)** after the reclaim below (it was 59 GB, 94%; 203 GB before the
 P1/P2 intermediates went).
@@ -509,7 +511,7 @@ and commit it, all as described in
 
 - `datasets/` — deleting the pilot manifest permanently broke `local_varied` provenance
 - any sealed dataset under `outputs/`, including `outputs/gen_g1_data/g1_20261110` (the only copy)
-- `outputs/downloads_20261119/gen_g1/` until the Windows copy is hash-verified; `outputs/train/xvla_g1_rand_v1` checkpoints 126,900 and 101,520 (the evaluated ones) and its gate `result.json` files; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's)
+- `outputs/train/xvla_g1_rand_v1` checkpoints 126,900 and 101,520 (the evaluated ones, the only ones left) and its gate `result.json` files; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's)
 
 - any `*_preflight/result.json` whose run report records `scratch_result_sha256`
 - any file in a contract's `SOURCE_FILES`, or reachable from `provenance()`, **while a run is live**
