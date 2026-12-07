@@ -4,7 +4,12 @@
 
 - **Next: G2 (recovery data), approved by the user 2026-12-07 with the recommended defaults.** Start from [the G2 handoff](docs/HANDOFF_G2_20261207.md):
   diagnose A1's existing failures (CPU), then the spec and prediction, the recovering expert and its gate, collection, training at matched exposure,
-  evaluation against A1 on G0's benchmark; the extrapolation tier in parallel. Nothing of G2 is built yet.
+  evaluation against A1 on G0's benchmark; the extrapolation tier in parallel. **2026-12-07:** branch `feat/g2-recovery` (worktree `.worktrees/feat-g2`).
+  Diagnosis done ([report](docs/GEN_G2_DIAGNOSIS_20261207.md)): 12 of A1's 15 failed `drop` recoveries are toppled targets (0 of 36 toppled trials recovered
+  in any arm); the expert can re-grasp lying targets except cereal lying flat. Open questions answered by the user (1,200 episodes 480/480/240, natural
+  toppling with a 25% check, flat cereal rejected, gripper-only masking, constants re-derived, no M0 tier, arm A4, G1 to be published on Hugging Face,
+  and an **interactive demo as the last step**: robosuite window, policy loaded, instruction typed in the terminal). Spec written, awaiting the user's
+  approval: [G2 spec](docs/superpowers/specs/2026-12-07-g2-recovery-data-design.md). Nothing of G2 is built.
 
 
 - **G1 done (2026-11-15): randomized data fixes spatial and lighting, not distractors or disturbance.** A1 (126,900, selection winner) against A2 on G0's benchmark:
@@ -18,7 +23,7 @@
 - **G0 done (2026-11-10): no axis is held by A2 or A0; spatial collapses.** Paired drops (points), A2 / A0: background 7.0 / 16.9, lighting 16.9 / 19.7,
   distractors 36.2 / 31.9, disturbance 38.6 / 31.4, **spatial 88.7 / 77.5 (4/142 and 3/142 successes)**; nominal 91.5% / 79.6%. The prediction hit 2 of 9
   ranges (appearance over-predicted, geometry under-predicted, FAILURES #72). [Report](docs/GEN_G0_20261110.md) · [RESULTS.md](docs/RESULTS.md).
-  Merged into `main` as `40da42d`; run from `.worktrees/g0-eval` (detached, kept: G1's evaluation reuses its campaign). **Open:** a cause split for `drop`/`move` trials (FAILURES #73); a hand-frame and video check of the
+  Merged into `main` as `40da42d`; run from `.worktrees/g0-eval` (detached, kept: G1's evaluation reuses its campaign). **Open:** a cause split for `drop`/`move` trials (FAILURES #73; *done for A1 on 2026-12-07, [G2 diagnosis](docs/GEN_G2_DIAGNOSIS_20261207.md)*); a hand-frame and video check of the
   spatial mechanism before it is called a cause; A3 on G0 only if wanted; `docs/OPERATIONS.md` has no G0 section yet (a local edit there is uncommitted).
   G1 followed (first bullet above). **G1 spec revised 2026-11-10 before any G1 data** (merged from `feat/g1-randomized-data`): distractors 0-5 in
   training, randomization expressed only through the frozen `gen_scene.Condition`, a per-object expert gate, and a new prediction anchored on G0

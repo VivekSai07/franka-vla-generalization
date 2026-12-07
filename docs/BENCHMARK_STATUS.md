@@ -1,5 +1,15 @@
 # Franka benchmark: start here
 
+## G2 diagnosis from stored trials, spec drafted - 2026-12-07
+
+CPU only, no new rollouts ([report](GEN_G2_DIAGNOSIS_20261207.md)). **12 of A1's 15 failed `drop` recoveries are a tall target that fell over when released**
+(milk 5, bottle 3 on their side, cereal 4 flat); 0 of 36 toppled `drop` trials recovered in A0, A1 or A2, while A1 recovered 51 of 54 upright drops.
+The frozen expert restarted from a lying pose grasps milk, can, bread (24/24 each), bottle (21/24), cereal on its narrow side (12/12), not cereal lying flat (0/12).
+`move`: 8 of 15 touched without lifting, 6 closed without contact, 7 are milk. Distractors: of 18 failures attributable to the distractors, 6 lost in carry, 6 went
+to a distractor, 4 touched without a stable lift, 2 missed. G1's 46 expert rejections are 42 lemon grasps in 22 layouts. Held-out pairs on M0's tier: A1 78/96, A2 84/96
+(p = 0.31; milk → blue 31 vs 40, exploratory). The user answered the open questions the same day; the [G2 spec](superpowers/specs/2026-12-07-g2-recovery-data-design.md)
+is written with its prediction and awaits approval. Branch `feat/g2-recovery`, worktree `.worktrees/feat-g2`.
+
 ## G1 archive verified on Windows, intermediate checkpoints deleted - 2026-12-03
 
 The user's Windows copy of the G1 bundle passed `verify_bundle.py` there (seven weights, the dataset fingerprint `845ac940…` over 15,011 files, plan digest, base model, 4,284 + 1,719 trials, 10 A1 stage results: ALL CHECKS PASSED).

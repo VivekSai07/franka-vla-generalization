@@ -23,6 +23,10 @@ scorecard and the 101,520 reading: [GEN_G1_20261115.md](GEN_G1_20261115.md).
 
 M0 comparison tier (nominal, 573 layouts): A1 511 (89.2%) against A2 523 (91.3%), -2.1 points [-5.2, +1.0], McNemar p 0.24.
 
+**Diagnosis of these trials (2026-12-07, stored traces, [GEN_G2_DIAGNOSIS_20261207.md](GEN_G2_DIAGNOSIS_20261207.md)).** `drop`: A1 recovered 51/54 upright
+drops and 0/12 toppled ones (A2 and A0 also 0/12 each); of A1's 15 failed `drop` recoveries 12 toppled (cereal 4 lying flat, which the expert cannot grasp, 0/12 in a probe).
+Held-out pairs on M0's tier: A1 78/96, A2 84/96 (p 0.31); milk → blue 31/48 against 40/48 (exploratory).
+
 ## G0, the generalization benchmark: A2 and A0 against five perturbation axes (2026-11-10) — measured, not sealed
 
 144 benchmark layouts, six trials each (nominal plus one level per axis, paired on the layout); 849 of 864 trials expert-feasible (15 dropped, all lemon).

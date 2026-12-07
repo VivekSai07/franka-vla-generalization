@@ -260,6 +260,9 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     the target 5 cm up, so it fires for a failed recovery as well as a failed grasp. Found when reading the compare file, before any claim was
     written. **Lesson:** reuse of an earlier protocol's label needs a check on the new conditions; report the sub-metric next to the label
     (here grasp-and-lift, and `recovered`). A cause split for disturbance trials (never lifted before vs after the disturbance) is open.
+    *Update 2026-12-07 (A1, [G2 diagnosis](GEN_G2_DIAGNOSIS_20261207.md)):* split from the traces after the event: of A1's 15 failed `drop`
+    recoveries, 13 re-closed without touching the target and 12 of the 15 are targets that **fell over** on release (no toppled trial recovered
+    in A0, A1 or A2, 0 of 36); `move`: 8 touched without lifting, 6 closed without contact.
 
 74. **A wrapper for the G1 evaluation would have mounted G0's campaign as M0's, and the frozen driver's tests forbid the new arm.** Two near misses
     while building the G1 chain, both caught by tests before any GPU time. (a) `scripts/gen_eval.sh` names only A0/A2/A3 and its tests, inside the
@@ -282,6 +285,12 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     holds background, not distractors or disturbance. **Lesson:** before reading a pass as generalization, check whether the test condition is inside the
     training distribution; state the range next to the figure. Also: a verdict that flips with the checkpoint (background: p 0.33 at 126,900, 0.0015 at
     101,520) is reported with both, the pre-registered one first.
+
+77. **The first draft of G2's disk budget copied G1's planning estimate instead of measuring G1's dataset.** G1's spec estimated its dataset
+    at about 17 GB; the sealed root is 33 GB. G2's first draft scaled the 17 GB figure to about 9 GB and left 46 GB free at the lowest point.
+    Measured (`du`, 2026-12-07), it is about 15 GB, about 30 GB while shards and the merge coexist, and **about 42 GB at the lowest point, 2 GB
+    above the stop line, and only if the shards are deleted after verification**. Caught before the spec went to the user. **Lesson (#51,
+    #52, #61):** size from the measured predecessor artefact (`du` on the real folder), never from the predecessor's plan.
 
 Broader lessons — every "just increment a counter" or "just leave state alone on retry" assumption in the fixed-layout pipeline broke under broad_workspace retries. Rejections need explicit cleanup for every piece of shared state (LeRobot buffer + PNG dir + attempts dir semantics + admit-count invariant). And a result is only interpretable once you know what the *absence* of the treatment scores on the same protocol.
 
