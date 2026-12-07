@@ -1,7 +1,6 @@
 # G2 — recovery demonstrations for closed-loop recovery (X-VLA, A2's inputs) — design
 
-**Date:** 2026-12-07. **Status: decisions G2-a..i made by the user 2026-12-03/07; the open questions answered 2026-12-07 (U1-U10 below); this
-document awaits the user's approval. Nothing of G2 is built.** Programme: [generalization programme](2026-11-06-generalization-programme-design.md)
+**Date:** 2026-12-07. **Status: decisions G2-a..i made by the user 2026-12-03/07; the open questions answered 2026-12-07 (U1-U10 below); approved by the user 2026-12-07. Nothing of G2 is built.** Programme: [generalization programme](2026-11-06-generalization-programme-design.md)
 (G2's row: "G2 against G1 adds recovery episodes only"). Control and anchor: [the G1 report](../../GEN_G1_20261115.md). Motivation:
 [the G2 diagnosis](../../GEN_G2_DIAGNOSIS_20261207.md). Shape: [the G1 spec](2026-11-06-g1-randomized-data-design.md).
 

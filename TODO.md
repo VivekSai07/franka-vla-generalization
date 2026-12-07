@@ -8,8 +8,9 @@
   Diagnosis done ([report](docs/GEN_G2_DIAGNOSIS_20261207.md)): 12 of A1's 15 failed `drop` recoveries are toppled targets (0 of 36 toppled trials recovered
   in any arm); the expert can re-grasp lying targets except cereal lying flat. Open questions answered by the user (1,200 episodes 480/480/240, natural
   toppling with a 25% check, flat cereal rejected, gripper-only masking, constants re-derived, no M0 tier, arm A4, G1 to be published on Hugging Face,
-  and an **interactive demo as the last step**: robosuite window, policy loaded, instruction typed in the terminal). Spec written, awaiting the user's
-  approval: [G2 spec](docs/superpowers/specs/2026-12-07-g2-recovery-data-design.md). Nothing of G2 is built.
+  and an **interactive demo as the last step**: robosuite window, policy loaded, instruction typed in the terminal). Spec approved 2026-12-07:
+  [G2 spec](docs/superpowers/specs/2026-12-07-g2-recovery-data-design.md) · [G2 plan](docs/superpowers/plans/2026-12-07-g2-recovery-data.md). Nothing of G2 is built.
+  **G1 publication (user-approved 2026-12-07):** private HF repos `VivekSai07/franka-panda-gen-g1-randomized-3000` (dataset) and `VivekSai07/xvla-franka-gen-g1-126900` (model), staged as hardlinks in `outputs/downloads_20261207/gen_g1_hf/`; see [the publication record](docs/GEN_G1_PUBLICATION_20261207.md).
 
 
 - **G1 done (2026-11-15): randomized data fixes spatial and lighting, not distractors or disturbance.** A1 (126,900, selection winner) against A2 on G0's benchmark:
