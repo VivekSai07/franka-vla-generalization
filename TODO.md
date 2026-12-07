@@ -1,6 +1,11 @@
 # SmolVLA / X-VLA Franka TODO
 
-## Where things stand (2026-11-15)
+## Where things stand (2026-12-07)
+
+- **Next: G2 (recovery data), approved by the user 2026-12-07 with the recommended defaults.** Start from [the G2 handoff](docs/HANDOFF_G2_20261207.md):
+  diagnose A1's existing failures (CPU), then the spec and prediction, the recovering expert and its gate, collection, training at matched exposure,
+  evaluation against A1 on G0's benchmark; the extrapolation tier in parallel. Nothing of G2 is built yet.
+
 
 - **G1 done (2026-11-15): randomized data fixes spatial and lighting, not distractors or disturbance.** A1 (126,900, selection winner) against A2 on G0's benchmark:
   nominal 128/142 = 90.1% (A2 130); held on lighting, background, spatial (drops -0.7, 1.4, -5.6 points), not on distractors (9.2, upper bound 15.6) or disturbance (15.7);
