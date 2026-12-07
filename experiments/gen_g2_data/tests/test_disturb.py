@@ -173,6 +173,7 @@ class MoveTargetTests(unittest.TestCase):
             found = None
             for stage, rule in enumerate(levels.MOVE_RULES):
                 for _ in range(levels.DRAW_LIMIT):
+                    # private, but it is the draw G0's `levels.disturbance` makes: the oracle must replay that exact stream
                     angle = levels._uniform(rng, 0.0, 2 * math.pi)
                     found = disturb.move_target(layout["start"][:2], levels.MOVE_DISTANCE_M, angle, _scene(layout), rules=(rule,))
                     if found is not None:
