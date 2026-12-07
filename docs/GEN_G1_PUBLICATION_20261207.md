@@ -30,4 +30,7 @@ re-evaluation entry point (never built for G1).
 
 ## Status
 
-Upload started 2026-12-07 (`hf upload`, resumable). Final commits and the `v3.0` dataset branch: recorded below when done.
+**Published 2026-12-07, private.** Dataset repo commit `96e89e19d4a8f22ceb95f560e9a20325fa648f43` (`main` and `v3.0`); 15,013 files, every staged
+file present (the only extra is `.gitattributes`). Model repo commit `d15376d5df5ec9138b230c0c46d69b12dc1dc0e8`; every staged file present except
+20 Hugging Face cache-metadata files under `runtime/…/.cache/` that `hf upload` skips by design. The Hub's LFS sha256 of both `model.safetensors`
+equals the markers above. Making either repo public is a separate decision for the user.
