@@ -103,20 +103,55 @@ class SceneTests(unittest.TestCase):
 
 class TestPoolTests(unittest.TestCase):
     def test_the_plan_never_reads_a_test_pool(self):
+        forbidden = ("test", "B")
+
+        class Tripwire:
+            """Stands in for a test pool: any read of its contents raises (iteration, indexing, membership, len, any method)."""
+            def __init__(self, key):
+                object.__setattr__(self, "key", key)
+
+            def _read(self, *args, **kwargs):
+                raise AssertionError(f"test pool {self.key!r} read")
+
+            __iter__ = __getitem__ = __contains__ = __len__ = _read
+
+            def __getattr__(self, name):
+                return self._read
+
         class Guarded(dict):
+            """The test pools are stored as tripwires, so a value reached by iteration, .items(), .values() or a dict copy raises the
+            moment it is read; indexing or .get() of a test pool's key raises at once. Walking past a test pool without reading it (the
+            engine's shape lookup stops at pool A) does not."""
+            def __init__(self, source):
+                super().__init__({k: Tripwire(k) if k in forbidden else v for k, v in source.items()})
+
             def __getitem__(self, key):
-                if key in ("test", "B"):
+                if key in forbidden:
                     raise AssertionError(f"test pool {key!r} read")
                 return dict.__getitem__(self, key)
 
+            def get(self, key, default=None):
+                if key in forbidden:
+                    raise AssertionError(f"test pool {key!r} read by get")
+                return dict.get(self, key, default)
+
         real = pools.pools
+        a_shape = next(iter(pools.PRIMITIVE_SHAPES["A"]))
+        b_shape = next(s for s in pools.PRIMITIVE_SHAPES["B"] if s not in pools.PRIMITIVE_SHAPES["A"])
         guarded = lambda manifest=None: Guarded({s: Guarded(v) for s, v in real(manifest).items()})
         with mock.patch.object(pools, "pools", guarded), \
                 mock.patch.object(pools, "PRIMITIVE_SHAPES", Guarded(pools.PRIMITIVE_SHAPES)), \
                 mock.patch.object(pools, "PRIMITIVE_COLOURS", Guarded(pools.PRIMITIVE_COLOURS)):
             self.assertEqual(p.digest(p.build()), p.digest(PLAN))
-            with self.assertRaises(AssertionError):   # the guard does see a read
-                pools.pools()["table"]["test"]
+            table = pools.pools()["table"]
+            for read in (lambda: table["test"], lambda: table.get("test"),
+                         lambda: [list(v) for v in table.values()], lambda: [len(v) for _, v in table.items()],
+                         lambda: [table[k] for k in table], lambda: [list(v) for v in dict(table).values()],
+                         lambda: [c for t in pools.PRIMITIVE_COLOURS.values() for c in t], lambda: pools.PRIMITIVE_COLOURS.get("B"),
+                         lambda: pools.primitive_extent(b_shape)):
+                with self.assertRaises(AssertionError):   # the guard does see every kind of read
+                    read()
+            pools.primitive_extent(a_shape)   # walking past pool B without reading it is no read
 
     def test_the_package_never_names_a_test_pool(self):
         for path in sorted(PACKAGE.glob("*.py")):
