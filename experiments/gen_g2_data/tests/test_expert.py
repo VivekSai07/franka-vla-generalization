@@ -279,15 +279,16 @@ class Teleport(unittest.TestCase):
             angle = k * math.pi / 8
             ok = disturb.move_target(xy[0][1][:2], 0.10, angle, xy, rules=expert.move_rules(data)) is not None
             found.setdefault(ok, angle)
-        return found[True], found[False]
+        return found.get(True), found.get(False)
 
     def test_a_move_replans_from_the_new_pose(self):
         accept, _ = self.angles(MILK)
-        move = disturb.Move({"t": 0.08, "D": 0.10, "angle": accept})
+        move = disturb.Move({"t": 0.08, "D": 0.10, "angle": accept}, angle_rng=disturb.move_angle_stream("test:milk"))
         result, frames, traces = run(MILK, driver=move)
         (event,) = result["events"]
         entry = result["recovery_log"][0]
         self.assertEqual((event["kind"], entry["trigger"], entry["tick"], entry["replan_tick"]), ("teleport", "teleport", event["tick"], event["tick"]))
+        self.assertEqual((event["angle_used"], event["angle_redraws"]), (accept, 0))
         to, start = np.array(event["to_xy"]), np.array(event["from_xy"])
         self.assertAlmostEqual(float(np.linalg.norm(to - start)), 0.10, places=9)
         column = list(rx.RecoveringExpert(result["model"]).objects).index("milk")
@@ -299,12 +300,28 @@ class Teleport(unittest.TestCase):
         self.assertTrue(same(result["labels"], result["applied"]))
         self.assertTrue(result["success"], result["reason"])
 
-    def test_a_refused_placement_stops_the_attempt_not_fired(self):
-        _, refuse = self.angles(MILK)
-        move = disturb.Move({"t": 0.08, "D": 0.10, "angle": refuse})
+    def test_an_outer_ring_start_refused_at_its_angle_is_placed_at_a_redrawn_one(self):
+        index = next(i for i, e in enumerate(EPISODES) if e["region"] == "outer" and e["object"] == "milk")
+        _, refuse = self.angles(index)
+        move = disturb.Move({"t": 0.08, "D": 0.10, "angle": refuse}, angle_rng=disturb.move_angle_stream("test:outer"))
+        result, _, traces = run(index, driver=move)
+        (event,) = result["events"]
+        self.assertNotEqual(result["reason"], "not_fired")
+        self.assertTrue(result["disturbance"]["disturbance_fired"])
+        self.assertGreaterEqual(event["angle_redraws"], 1)
+        self.assertNotEqual(event["angle_used"], refuse)
+        self.assertEqual((result["disturbance"]["angle_used"], result["disturbance"]["angle_redraws"]),
+                         (event["angle_used"], event["angle_redraws"]))
+        to, start = np.array(event["to_xy"]), np.array(event["from_xy"])
+        self.assertAlmostEqual(float(np.linalg.norm(to - start)), 0.10, places=9)
+        self.assertTrue(np.allclose(to - start, 0.10 * np.array([math.cos(event["angle_used"]), math.sin(event["angle_used"])]), atol=1e-12))
+        self.assertEqual(result["recovery_log"][0]["trigger"], "teleport")
+
+    def test_not_fired_only_when_every_redraw_fails(self):
+        move = disturb.Move({"t": 0.08, "D": 0.50, "angle": 0.0}, angle_rng=disturb.move_angle_stream("test:far"))
         result, frames, _ = run(MILK, driver=move)
         self.assertEqual((result["reason"], result["disturbance"]["disturbance_fired"]), ("not_fired", False))
-        self.assertIsNone(result["events"][0]["to_xy"])
+        self.assertEqual((result["events"][0]["to_xy"], result["events"][0]["angle_redraws"]), (None, disturb.MOVE_ANGLE_TRIES))
         self.assertEqual(len(frames), result["events"][0]["tick"])
 
 

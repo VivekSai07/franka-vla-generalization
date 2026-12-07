@@ -212,5 +212,62 @@ class MoveTargetTests(unittest.TestCase):
         self.assertIsNone(disturb.move_target(start[:2], 0.08, math.pi, [("can", start), blocker]))
 
 
+class MovePlacementTests(unittest.TestCase):
+    """A refused slot angle is redrawn from the slot's own stream, up to MOVE_ANGLE_TRIES times, keeping D (ruling 2026-12-07)."""
+
+    def fired(self, start, distance, angle, identity="gen:g2:train:move:0"):
+        move = disturb.Move({"t": 0.05, "D": distance, "angle": angle}, angle_rng=disturb.move_angle_stream(identity))
+        (event,) = run(move, ["approach"], dist=[0.0])
+        return move, event
+
+    def test_the_stream_is_the_slots(self):
+        self.assertEqual(disturb.move_angle_stream("gen:g2:train:move:7").randint(2**31),
+                         np.random.RandomState(p.seed("gen:g2:train:move:7:move_angle")).randint(2**31))
+
+    def test_an_accepted_slot_angle_is_kept(self):
+        start = (0.40, 0.0)
+        move, event = self.fired(start, 0.08, math.pi)
+        got = move.place(event.data["from_xy"], [("can", (*start, 0.0))])
+        self.assertEqual(got, (0.40 - 0.08, 0.08 * math.sin(math.pi)))
+        s = move.summary()
+        self.assertEqual((s["angle_used"], s["angle_redraws"], s["to_xy"]), (math.pi, 0, got))
+
+    def test_a_refused_slot_angle_is_redrawn_from_the_stream_keeping_d(self):
+        start = (0.40, 0.0)
+        scene = [("can", (*start, 0.0))]
+        move, event = self.fired(start, 0.10, 0.0)   # 0.50 m is past the region's 0.46 m
+        self.assertIsNone(disturb.move_target(start, 0.10, 0.0, scene))
+        got = move.place(event.data["from_xy"], scene)
+        oracle, rng = None, disturb.move_angle_stream("gen:g2:train:move:0")
+        for redraws in range(1, disturb.MOVE_ANGLE_TRIES + 1):
+            angle = float(rng.uniform(0.0, 2 * math.pi))
+            oracle = disturb.move_target(start, 0.10, angle, scene)
+            if oracle is not None:
+                break
+        s = move.summary()
+        self.assertEqual(got, oracle)
+        self.assertEqual((s["angle_used"], s["angle_redraws"], s["to_xy"]), (angle, redraws, got))
+        self.assertGreaterEqual(redraws, 1)
+        self.assertAlmostEqual(math.hypot(got[0] - start[0], got[1] - start[1]), 0.10, places=12)
+        self.assertTrue(s["disturbance_fired"])
+
+    def test_none_only_after_every_redraw_fails(self):
+        start = (0.40, 0.0)
+        move, event = self.fired(start, 0.50, 0.0)   # 50 cm from anywhere in the region leaves it
+        self.assertIsNone(move.place(event.data["from_xy"], [("can", (*start, 0.0))]))
+        s = move.summary()
+        self.assertEqual((s["angle_used"], s["angle_redraws"], s["to_xy"]), (None, disturb.MOVE_ANGLE_TRIES, None))
+        self.assertEqual(disturb.MOVE_ANGLE_TRIES, 64)
+
+    def test_placing_needs_the_stream_and_a_fired_move(self):
+        move = disturb.Move({"t": 0.05, "D": 0.08, "angle": 0.0})
+        run(move, ["approach"], dist=[0.0])
+        with self.assertRaises(ValueError):
+            move.place((0.40, 0.0), [("can", (0.40, 0.0, 0.0))])
+        unfired = disturb.Move({"t": 0.05, "D": 0.08, "angle": 0.0}, angle_rng=np.random.RandomState(0))
+        with self.assertRaises(RuntimeError):
+            unfired.place((0.40, 0.0), [("can", (0.40, 0.0, 0.0))])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -4,8 +4,8 @@
 only this:
 
 - an optional per-episode `driver` (`disturb.Drop`, `Move` or `Noise`), stepped once per tick before the expert acts. A `teleport`
-  puts the target where `disturb.move_target` places it (G0's rules with the scene's own bin shift); if that is None the attempt stops
-  with reason `not_fired`. A `force_open` sets the applied gripper command to `FORCED_OPEN_COMMAND` while `forced_open(tick)`. A noise
+  puts the target where `Move.place` places it (G0's rules with the scene's own bin shift; the slot's angle, then up to 64 angles
+  redrawn from the slot's stream, D kept); if every angle is refused the attempt stops with reason `not_fired`. A `force_open` sets the applied gripper command to `FORCED_OPEN_COMMAND` while `forced_open(tick)`. A noise
   burst adds its offset to the applied arm command (`Noise.apply`, clipped to the expert's joint bounds); at the first tick after a
   burst the integrated joint target is re-anchored to the measured joints (U9). The label is always the expert's own command.
 - lost-grasp detection in `lift`, `move`, `lower` (C2a): not grasped for `LOST_TICKS` consecutive ticks outside a forced-open window,
@@ -206,9 +206,8 @@ class RecoveringExpert(GenExpert):
                         record = {"kind": event.kind, "tick": event.tick, **event.data}
                         events.append(record)
                         if event.kind == "teleport":
-                            to = disturb.move_target(event.data["from_xy"], event.data["distance"], event.data["angle"],
-                                                     self.scene_xy(data, obj), rules=self.move_rules(data))
-                            record["to_xy"] = to
+                            to = driver.place(event.data["from_xy"], self.scene_xy(data, obj), rules=self.move_rules(data))
+                            record.update(driver.placement)
                             if to is None:
                                 refused, reason = True, "not_fired"
                                 break

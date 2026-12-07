@@ -8,8 +8,10 @@ whether a close command (`close_command`) has been applied so far; it applies th
 `Drop`: at the first tick in `lift` at which the target is `h` or more above its start, the gripper command is forced open
 (`FORCED_OPEN_COMMAND`) for `d` ticks (that tick and the d-1 after it). Fires at most once.
 `Move`: at the first tick, before any close command, at which the grasp centre is within `t` of the target horizontally, the target is
-teleported `D` in direction `angle`; the event carries where from, and the caller places it with `move_target` (an attempt whose
-destination is None is the caller's to reject). Fires at most once.
+teleported `D` in direction `angle`; the event carries where from, and the caller places it with `Move.place`: the slot's angle
+first, then, while `move_target` refuses, up to `MOVE_ANGLE_TRIES` angles redrawn uniformly from the slot's own stream
+(`move_angle_stream(identity)`), D kept (controller ruling 2026-12-07: dropping refused slots would drop outer-ring starts from the move
+data). An attempt whose every angle is refused is the caller's to reject (`not_fired`). Fires at most once.
 `Noise`: bursts counted in ticks of the noise phases (`approach`, `descend`, `lift`, `move`) only: burst i starts after `gap` such ticks
 counted from the end of burst i-1 (burst 0: from the first), and lasts `length` of them. Each burst draws one offset of 7 values
 ~ N(0, sigma) from the caller's stream, added to the applied arm command on every tick of the burst; never to the gripper. A tick outside
@@ -21,12 +23,14 @@ from collections import namedtuple
 import numpy as np
 
 from experiments.gen_eval import disturbance as g0d
+from experiments.gen_g2_data import plan as p
 from experiments.gen_scene import levels
 
 OPEN_THRESHOLD = g0d.OPEN_THRESHOLD
 FORCED_OPEN_COMMAND = g0d.FORCED_OPEN_COMMAND
 NOISE_PHASES = ("approach", "descend", "lift", "move")
 ARM_JOINTS = 7
+MOVE_ANGLE_TRIES = 64
 
 Event = namedtuple("Event", "kind tick data")
 
@@ -66,8 +70,18 @@ class Drop(_Once):
         return bool(self.fired and self.tick <= tick < self.tick + self.params["d"])
 
 
+def move_angle_stream(identity):
+    """The slot's own stream of redrawn move angles."""
+    return np.random.RandomState(p.seed(f"{identity}:move_angle"))
+
+
 class Move(_Once):
     kind = "move"
+
+    def __init__(self, params, angle_rng=None):
+        super().__init__(params)
+        self.angle_rng = angle_rng
+        self.placement = None
 
     def step(self, tick, phase, grasp_xy, target_xyz, start_z, closed_seen):
         if self.fired or closed_seen:
@@ -80,6 +94,25 @@ class Move(_Once):
 
     def forced_open(self, tick):
         return False
+
+    def place(self, from_xy, scene_xy, rules=None):
+        """Where the fired move puts the target: `move_target` at the slot's angle, else at up to MOVE_ANGLE_TRIES angles redrawn
+        from `angle_rng`; None if all are refused. Records `to_xy`, `angle_used` and `angle_redraws` (0: the slot's angle)."""
+        if self.angle_rng is None:
+            raise ValueError("placing a move needs the slot's angle stream (move_angle_stream)")
+        if not self.fired or self.placement is not None:
+            raise RuntimeError("place a move once, after it fired")
+        rules = levels.MOVE_RULES if rules is None else rules
+        angle, redraws = float(self.params["angle"]), 0
+        to = move_target(from_xy, self.params["D"], angle, scene_xy, rules)
+        while to is None and redraws < MOVE_ANGLE_TRIES:
+            angle, redraws = float(self.angle_rng.uniform(0.0, 2 * math.pi)), redraws + 1
+            to = move_target(from_xy, self.params["D"], angle, scene_xy, rules)
+        self.placement = dict(to_xy=to, angle_used=None if to is None else angle, angle_redraws=redraws)
+        return to
+
+    def summary(self):
+        return {**super().summary(), **(self.placement or dict(to_xy=None, angle_used=None, angle_redraws=None))}
 
 
 class Noise:

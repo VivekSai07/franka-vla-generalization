@@ -48,7 +48,7 @@ Identities `gen:g2:gate:<kind>:<i>`, never collected slots.
 Each episode is at most `MAX_TICKS` = 1,200 ticks with at most `MAX_RECOVERIES` = 2 recoveries.
 
 **Recovering expert (C2, C5, C6, U2, U9).** `expert.RecoveringExpert` inherits `plan_grasp`, `_target`, `_measure` and `_lifted` from
-`gen_scene.expert.GenExpert` and forks its loop. The driver is stepped at the start of each tick. A teleport is placed by `move_target`
+`gen_scene.expert.GenExpert` and forks its loop. The driver is stepped at the start of each tick. A teleport is placed by `Move.place`
 with G0's rules and the scene's own bin shift (measured from the bins); if refused the attempt stops `not_fired`; otherwise the expert
 returns to `approach` with `plan_grasp` of the new pose. A grasp is lost when `GraspController.is_grasped()` is false for 5 consecutive
 ticks of `lift`, `move` or `lower` outside a forced-open window, after the target was grasped, **and** the target is more than
@@ -68,8 +68,11 @@ for byte (`tests/test_expert.py`, which runs in the robosuite image with G1's pl
 centre's xy, the target's xyz, its start height and whether a close command (`close_command`: at or below G0's open threshold) has been
 applied. `Drop` fires once, in `lift`, at the first tick the target is `h` above its start, and `forced_open(tick)` is then true for `d`
 ticks (the command is G0's `FORCED_OPEN_COMMAND`). `Move` fires once, before any close command, at the first tick the grasp centre is
-within `t` of the target horizontally; its event carries where from, `D` and `angle`, and `move_target` places the target (None: outside
-G0's move region or refused by every rule; the attempt is the caller's to reject). `Noise` counts only ticks in `approach`, `descend`,
+within `t` of the target horizontally; its event carries where from, `D` and `angle`, and `Move.place` puts the target with
+`move_target` at the slot's angle or, while it is refused (outside G0's move region or by every rule), at up to `MOVE_ANGLE_TRIES` = 64
+angles redrawn from the slot's stream `move_angle_stream(identity)` (`plan.seed("<identity>:move_angle")`), D kept; it records `to_xy`,
+`angle_used` and `angle_redraws`. Only if every angle is refused is the attempt the caller's to reject (`not_fired`); without the redraw
+a refusal would drop outer-ring starts from the move data. `Noise` counts only ticks in `approach`, `descend`,
 `lift`, `move`; each burst draws one 7-joint offset ~ N(0, sigma) from the caller's stream, `offset(tick)` returns it on the burst's
 ticks and `apply(tick, command)` adds it to the arm joints only, never the gripper. A tick outside those phases ends a running burst
 early; the burst is recorded in `summary()` with the length it ran.
