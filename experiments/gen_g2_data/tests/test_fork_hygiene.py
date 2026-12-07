@@ -91,7 +91,9 @@ class RunsItsOwnCode(unittest.TestCase):
                 if line.startswith(("from ", "import ")):
                     self.assertNotIn("vla_inputs_arm_", line, name)
                     self.assertNotIn("xvla_", line, name)
-                    if name != "plan.py":
+                    if name == "disturb.py" and "gen_eval" in line:   # C3: G0's disturbance constants, read-only, and nothing else
+                        self.assertEqual(line, "from experiments.gen_eval import disturbance as g0d", name)
+                    elif name != "plan.py":
                         self.assertNotIn("gen_eval", line, name)
 
 

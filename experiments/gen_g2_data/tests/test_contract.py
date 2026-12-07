@@ -14,9 +14,10 @@ G1_PROVENANCE = Path(contract.ROOT) / "outputs/gen_g1_data/g1_20261110/provenanc
 
 
 class ContractTests(unittest.TestCase):
-    def test_provenance_binds_the_package_g1s_sampler_the_scene_the_engine_and_the_signals(self):
+    def test_provenance_binds_the_package_g1s_sampler_the_scene_the_engine_g0s_evaluator_and_the_signals(self):
         prov = contract.provenance()
-        for required in ("experiments/gen_g2_data/plan.py", "experiments/gen_g2_data/README.md",
+        for required in ("experiments/gen_g2_data/plan.py", "experiments/gen_g2_data/README.md", "experiments/gen_g2_data/disturb.py",
+                         "experiments/gen_eval/disturbance.py", "experiments/gen_eval/plan.py",
                          "experiments/gen_g2_data/tests/test_plan.py", "experiments/gen_g2_data/contract.py",
                          "experiments/gen_g1_data/plan.py", "experiments/gen_g1_data/README.md",
                          "experiments/props_scene/expert.py", "experiments/robosuite_scene/xml_contract.py",
@@ -49,7 +50,7 @@ class ContractTests(unittest.TestCase):
             before = contract.provenance(tmp)
             self.assertEqual(before, contract.provenance())
             for rel in ("experiments/gen_g2_data/README.md", "experiments/gen_g1_data/plan.py", "experiments/gen_scene/levels.py",
-                        "experiments/vla_inputs_signals/signals.py"):
+                        "experiments/vla_inputs_signals/signals.py", "experiments/gen_eval/disturbance.py"):
                 path = Path(tmp) / rel
                 original = path.read_bytes()
                 path.write_bytes(original + b"\n")

@@ -9,6 +9,7 @@ G2 seal will record) and cannot change after `--collect`.
 | module | what | image |
 |---|---|---|
 | `plan.py` | 1,200 slots (1,080 train / 120 validation: `drop` 432/48, `move` 432/48, `noise` 216/24; P2's 10 trained instruction pairs x 2 sides, milk-blue and bread-orange never collected), their recovery parameters, and 240 expert-gate attempts (96 `drop`, 96 `move`, 48 `noise`), namespace `gen:g2` (gate `gen:g2:gate`), plan digest pinned in `PLAN_SHA256` | either |
+| `disturb.py` | the per-episode drivers (C3, C4, U9): `Drop`, `Move`, `Noise`, each stepped once per tick and returning an `Event` (`force_open`, `teleport`, `burst`); `move_target`, G0's move placement with the distance as a parameter. G0's disturbance constants are imported read-only from `gen_eval/disturbance.py` | either |
 | `contract.py` | images, shard count, output root, disk floor, `provenance()`; the live design documents are deliberately not bound (FAILURES #52) | either |
 
 **Scenes (C1).** Each slot is one instruction cell and one scene drawn exactly as G1 draws it, from the **train** pools only, as a
@@ -18,8 +19,10 @@ pose. G1's ranges and its pure draw helpers are imported from `gen_g1_data.plan`
 forked so every value is drawn from G2's seed (`SHA256(gen_g2_v1:20261207:identity)`). Balance is by construction per kind (shuffled
 decks): cells 24/24/12 per cell, distractor counts at G1's weights (`drop` and `move` 24/72/120/120/96/48, `noise` 12/36/60/60/48/24),
 height strata 96/96/48 each, start regions 70/30. Within a kind the first 90% of the shuffled deck is train and the rest validation, so
-the decks are exact per kind, not per split. Identities `gen:g2:<split>:<kind>:<i>` are asserted disjoint from G1's plan, G0's plan and
-every earlier plan (identity, seed and pose).
+the decks are exact per kind, not per split. Identities are `gen:g2:<split>:<kind>:<i>`. `check_disjoint_from_earlier` checks exactly:
+identities against G1's whole plan (slots and gate) and G0's whole plan; seeds, target start poses and prop-distractor poses against G1's
+whole plan and everything G1 was checked against (P2, the P2 re-test, M0, the pilot plan, G0's whole plan); and, inside this plan, that
+layout ids, identities, seeds and target start poses do not repeat. Primitive poses of this plan are not compared.
 
 **Recovery parameters (C3, C4, U1, U9).** Every slot and gate attempt carries `kind` and `params`, drawn by `recovery_params(kind, rng)`
 from the slot's own stream. G0's test values lie inside the ranges and are excluded from them, so G0's disturbance axis is
@@ -43,5 +46,28 @@ Identities `gen:g2:gate:<kind>:<i>`, never collected slots.
 
 Each episode is at most `MAX_TICKS` = 1,200 ticks with at most `MAX_RECOVERIES` = 2 recoveries.
 
-Tests: `tests/` (admission image, with the sealed P2 data, G1's data and G0's outputs mounted read-only; see
-[docs/OPERATIONS.md](../../docs/OPERATIONS.md)).
+**Drivers (C3, C4, U9).** The caller steps the episode's driver once per tick, before the expert acts, with the expert's phase, the grasp
+centre's xy, the target's xyz, its start height and whether a close command (`close_command`: at or below G0's open threshold) has been
+applied. `Drop` fires once, in `lift`, at the first tick the target is `h` above its start, and `forced_open(tick)` is then true for `d`
+ticks (the command is G0's `FORCED_OPEN_COMMAND`). `Move` fires once, before any close command, at the first tick the grasp centre is
+within `t` of the target horizontally; its event carries where from, `D` and `angle`, and `move_target` places the target (None: outside
+G0's move region or refused by every rule; the attempt is the caller's to reject). `Noise` counts only ticks in `approach`, `descend`,
+`lift`, `move`; each burst draws one 7-joint offset ~ N(0, sigma) from the caller's stream, `offset(tick)` returns it on the burst's
+ticks and `apply(tick, command)` adds it to the arm joints only, never the gripper. A tick outside those phases ends a running burst
+early; the burst is recorded in `summary()` with the length it ran.
+
+Tests: `tests/`, admission image, from the repository mounted read-only at `/vla`, with three outputs mounted read-only:
+`outputs/props_p2_data` (the sealed P2 data: P2's provenance and M0's forbidden values) and `outputs/gen_g1_data` (G1's provenance), without
+which the contract and plan tests fail, never skip, and `outputs/gen_g0` (G0's outputs; no test reads it today). Flags as in [docs/OPERATIONS.md](../../docs/OPERATIONS.md):
+
+```
+docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
+  -e MUJOCO_GL=osmesa -e HF_HOME=/tmp/hf -e XDG_CACHE_HOME=/tmp/cache -e HF_HUB_OFFLINE=1 -e PYTHONDONTWRITEBYTECODE=1 \
+  -e OMP_NUM_THREADS=1 -e NVIDIA_VISIBLE_DEVICES=void -e PYTHONPATH=/vla -v "$PWD:/vla:ro" \
+  -v "$PWD/outputs/props_p2_data:/vla/outputs/props_p2_data:ro" -v "$PWD/outputs/gen_g1_data:/vla/outputs/gen_g1_data:ro" \
+  -v "$PWD/outputs/gen_g0:/vla/outputs/gen_g0:ro" -w /vla --entrypoint python \
+  sha256:08de1e09200539a26f7564bbf095fb846b8104ba07a72564b8232feb58714abc \
+  -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
+```
+
+From a worktree, whose `outputs/` is empty, take the three `outputs/` sources from the main checkout instead of `$PWD`.

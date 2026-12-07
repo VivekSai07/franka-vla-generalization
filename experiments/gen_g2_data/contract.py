@@ -2,7 +2,8 @@
 
 Pure: imports no robosuite, MuJoCo, torch or LeRobot. Recorded when collection starts; any drift before the seal aborts the run.
 Bound: this package (every `.py` including tests, and its README), G1's frozen package whose sampler the plan reuses (every `.py` and its
-README), the frozen scene and expert (`props_scene`, `robosuite_scene`, `gen_scene` with its texture manifest, P2's package), S0's
+README), the frozen scene and expert (`props_scene`, `robosuite_scene`, `gen_scene` with its texture manifest, P2's package), G0's
+evaluator package `gen_eval` (every `.py`: the drivers import its disturbance constants, the plan its plan for disjointness), S0's
 `signals.py`, the shared collection helpers and `src/`.
 NOT bound: the live design documents (the G2 spec and plan). A collection that bound them could not take the docs pass the programme
 requires after the result without breaking its own seal (FAILURES #52); what the plan digest fixes is the plan itself.
@@ -34,7 +35,7 @@ SHARED_FILES = (
     "experiments/gen_scene/assets_manifest.json",
 )
 SOURCE_SUFFIXES = (".py", ".xml", ".urdf", ".obj", ".stl", ".png", ".jpg")
-PACKAGES = (PACKAGE, "experiments/gen_g1_data", "experiments/props_p2_data", "experiments/gen_scene")
+PACKAGES = (PACKAGE, "experiments/gen_g1_data", "experiments/props_p2_data", "experiments/gen_scene", "experiments/gen_eval")
 
 
 def _file_hash(path):
