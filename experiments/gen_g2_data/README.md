@@ -54,7 +54,7 @@ returns to `approach` with `plan_grasp` of the new pose. A grasp is lost when `G
 ticks of `lift`, `move` or `lower` outside a forced-open window, after the target was grasped, **and** the target is more than
 `SEPARATION_M` = 3 cm from where it sat relative to the finger midpoint at the start of `lift` (on G1's 2,982 frozen successes a held
 target never moves more than 2.0 cm; `is_grasped` alone drops out for 5-41 ticks on a third of the held lemons). The expert then holds
-the arm with the gripper open, in `approach`, until the target is under 1 cm/s or 30 ticks have passed, and re-plans: a target whose
+the arm with the gripper open, in `approach`, until the target is under 1 cm/s or 90 ticks have passed, and re-plans: a target whose
 narrowest horizontal width exceeds `MAX_GRASP_WIDTH_M` = 0.079 m (the open finger pads' gap, measured from the model; cereal flat on its
 broad face) stops the attempt `infeasible_pose`; a target resting in the commanded bin sends the expert to `retract`; otherwise it
 re-grasps from the pose it now has, lying included. A lift check that fails while the target is out of the hand waits in `lift` for the

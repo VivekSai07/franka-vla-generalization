@@ -52,7 +52,7 @@ SEPARATION_M = 0.03
 LOST_TICKS = 5
 LOST_PHASES = ("lift", "move", "lower")
 REST_SPEED_M_S = 0.01
-REST_WAIT_TICKS = 30
+REST_WAIT_TICKS = 90           # spec C2, amended 2026-12-07 (was 30: rolling lemons were re-planned while still moving)
 TOPPLED_DEG = 45.0
 WIDTH_SWEEP = 360            # yaws over a half turn: 0.5 degree steps
 FINGERS = ("left_finger", "right_finger")
@@ -248,6 +248,7 @@ class RecoveringExpert(GenExpert):
                         waiting = False
                         entry = recovery_log[-1]
                         entry["wait_ticks"] = waited
+                        entry["speed_m_s"] = speed(model, data, obj)
                         if infeasible_pose(model, data, obj):
                             entry.update(replan_tick=tick, target_xyz=data.xpos[target_body].copy(),
                                          tilt_deg=tilt_deg(model, data, obj), infeasible=True)

@@ -198,6 +198,18 @@ class LostGrasp(unittest.TestCase):
     def test_lying_milk(self):
         self.check(MILK, 0.06, 8, lying="y")
 
+    def test_a_target_still_moving_at_30_ticks_is_waited_for_until_at_rest(self):
+        index, h, d = ROLLING_CASE
+        self.assertEqual(EPISODES[index]["object"], "lemon")
+        result, frames, traces = run(index, driver=disturb.Drop({"h": h, "d": d}))
+        entry = result["recovery_log"][0]
+        self.assertEqual(entry["trigger"], "lost_grasp")
+        self.assertGreater(entry["wait_ticks"], 30)
+        self.assertLess(entry["wait_ticks"], rx.REST_WAIT_TICKS)          # re-planned at rest, not at the cap
+        self.assertLess(entry["speed_m_s"], rx.REST_SPEED_M_S)
+        self.assertTrue(all(traces[t]["recovery_wait"] for t in range(entry["tick"], entry["replan_tick"])))
+        self.assertFalse(traces[entry["replan_tick"]]["recovery_wait"])
+
     def test_at_most_two_recoveries(self):
         class EveryLift:
             """Forces the gripper open for 12 ticks every time the target is 5 cm up in `lift`."""
@@ -349,7 +361,7 @@ class Limits(unittest.TestCase):
     def test_constants(self):
         self.assertEqual((rx.RecoveringExpert.MAX_TICKS, p.MAX_TICKS), (1200, 1200))
         self.assertEqual((rx.RecoveringExpert.MAX_RECOVERIES, p.MAX_RECOVERIES), (2, 2))
-        self.assertEqual((rx.LOST_TICKS, rx.REST_SPEED_M_S, rx.REST_WAIT_TICKS, rx.TOPPLED_DEG), (5, 0.01, 30, 45.0))
+        self.assertEqual((rx.LOST_TICKS, rx.REST_SPEED_M_S, rx.REST_WAIT_TICKS, rx.TOPPLED_DEG), (5, 0.01, 90, 45.0))
 
     def test_the_loop_stops_at_max_ticks(self):
         class Short(rx.RecoveringExpert):
@@ -359,6 +371,7 @@ class Limits(unittest.TestCase):
         self.assertEqual((result["reason"], result["frames"], len(frames)), ("timeout", 200, 200))
 
 
+ROLLING_CASE = (30, 0.06, 12)   # G1 layout 30, lemon: rolls for more than 30 ticks after the drop
 INFEASIBLE_CASE = (6, 0.07, 12)   # G1 layout 6, cereal: falls flat on its broad face (tilt 90 degrees)
 
 if __name__ == "__main__":
