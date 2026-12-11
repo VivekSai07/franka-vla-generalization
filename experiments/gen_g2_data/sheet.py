@@ -85,9 +85,9 @@ def key_ticks(kind, n, events, recovery_log, phases, bursts):
     carry = next((t for t in range(max(0, int(after)), min(n, len(phases))) if phases[t] == "move"), None)
     replan = inside(replan)
     mid = None if replan is None else (replan + (carry if carry is not None and carry > replan else n - 1)) // 2
-    found = {"start": (0, "first"), "fire": (inside(fire), fire_source), "replan": (replan, replan_source),
+    found = {"start": (inside(0), "first"), "fire": (inside(fire), fire_source), "replan": (replan, replan_source),
              "mid_recovery": (inside(mid), "half way from the re-plan to the carry"),
-             "carry": (carry, "move phase after the last replan"), "final": (n - 1, "last")}
+             "carry": (carry, "move phase after the last replan"), "final": (inside(n - 1), "last")}
     return [{"label": label, "tick": found[label][0], "source": found[label][1]} for label in LABELS]
 
 

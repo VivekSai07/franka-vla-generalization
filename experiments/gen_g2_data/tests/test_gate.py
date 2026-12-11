@@ -382,6 +382,27 @@ class Determinism(unittest.TestCase):
             mutate(r)
             self.assertNotEqual(g.attempt_digest(r), base)
 
+    def test_the_digest_of_a_nonempty_attempt_is_the_one_the_code_gave_before_zero_frames_were_handled(self):
+        self.assertEqual(g.attempt_digest(self.result()), "2d431d300c0c65c3f37b1c0f75201a21aa53e8df9e8faffe99d38eae9e4717a8")
+
+    def zero_frames(self, reason="not_fired", events=(), labels_shape=(0,)):
+        return {"labels": np.zeros(labels_shape), "applied": np.zeros(labels_shape), "frames": 0, "reason": reason, "events": list(events),
+                "trace": []}
+
+    def test_an_attempt_with_no_frames_has_a_digest_that_tells_it_from_every_other_zero_frame_attempt(self):
+        base = g.attempt_digest(self.zero_frames())
+        self.assertEqual(len(base), 64)
+        self.assertEqual(base, g.attempt_digest(self.zero_frames()))
+        self.assertEqual(base, g.attempt_digest(self.zero_frames(labels_shape=(0,))))
+        self.assertNotEqual(base, g.attempt_digest(self.zero_frames(reason="no_loss")))
+        self.assertNotEqual(base, g.attempt_digest(self.zero_frames(events=[{"kind": "teleport", "tick": 0}])))
+        self.assertNotEqual(base, g.attempt_digest(self.zero_frames(events=[{"kind": "teleport", "tick": 1}])))
+        self.assertNotEqual(base, g.attempt_digest(self.zero_frames(labels_shape=(0, 8))))
+
+    def test_a_zero_frame_digest_differs_from_a_nonempty_attempt_and_from_the_same_record_claiming_a_frame(self):
+        self.assertNotEqual(g.attempt_digest(self.zero_frames()), g.attempt_digest(self.result()))
+        self.assertNotEqual(g.attempt_digest(self.zero_frames()), g.attempt_digest({**self.zero_frames(), "frames": 1}))
+
     def run_file(self, digests):
         return {"attempts": [{"identity": f"i{n}", "index": n, "digest": d} for n, d in enumerate(digests)], "pid": 1}
 

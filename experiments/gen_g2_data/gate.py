@@ -279,7 +279,9 @@ def canonical(value):
 
 
 def attempt_digest(result):
-    """sha256 over labels, applied, qpos, ctrl, props_pose per tick, the frame count, the expert reason and the events."""
+    """sha256 over labels, applied, qpos, ctrl, props_pose per tick, the frame count, the expert reason and the events. An attempt with
+    no frames (a disturbance that fired at tick 0 and was refused on every redraw: reason `not_fired`) hashes each empty trace key as its
+    name and an `empty` marker; its frame count of 0 and its reason and events still separate it from every other attempt."""
     hasher = hashlib.sha256()
 
     def put(name, array):
@@ -290,7 +292,10 @@ def attempt_digest(result):
     for key in ("labels", "applied"):
         put(key, np.asarray(result[key]))
     for key in ("qpos", "ctrl", "props_pose"):
-        put(key, np.stack([np.asarray(t[key]) for t in result["trace"]]))
+        if result["trace"]:
+            put(key, np.stack([np.asarray(t[key]) for t in result["trace"]]))
+        else:
+            hasher.update(json.dumps([key, "empty", [0]]).encode())
     hasher.update(json.dumps(["frames", int(result["frames"]), "reason", str(result["reason"])]).encode())
     hasher.update(json.dumps(canonical(result["events"]), sort_keys=True, separators=(",", ":")).encode())
     return hasher.hexdigest()

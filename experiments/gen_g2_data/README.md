@@ -145,7 +145,9 @@ timing can differ after the first burst if the noisy run's phases move (they tra
 c picks, pick i is at position `i * n // c + n // (2 * c)`: 3 `drop` (positions 16, 48, 80 of 96), 3 `move` (same) and 2 `noise` (12, 36 of
 48), gate indices 16, 48, 80, 112, 144, 176, 204, 228. Each is run unrendered in two separate processes (`gate determinism`); the digest is
 the sha256 over labels, applied commands, qpos, ctrl and props_pose of every tick, the frame count, the expert's reason and the events (JSON,
-sorted keys, floats as exact hex, arrays as dtype, shape and bytes). `gate compare` says `byte-equal` only if all 8 match. Both `compare` and `report`
+sorted keys, floats as exact hex, arrays as dtype, shape and bytes). An attempt with no frames at all (gate index 112, a `move` whose disturbance
+fired at tick 0 and was refused on all 64 angle redraws: expert reason `not_fired`) hashes each empty trace key as its name and an `empty` marker,
+so it still digests, and its frame count 0, reason and events still tell it from any other attempt; digests of attempts with frames are unchanged. `gate compare` says `byte-equal` only if all 8 match. Both `compare` and `report`
 refuse a file that does not hold exactly these 8 attempts (identity and kind, in this order) and refuse two files with the same sha256 (one run
 compared with itself, or a copy).
 
@@ -160,7 +162,8 @@ first (`admitted` false), then for `drop` the rows with `toppled` true until 4 a
 chosen attempt with rendering (the same draw as the gate attempt, main camera `observation.images.image`, half resolution) and writes a
 six-frame strip: start, the disturbance, the re-plan, mid-recovery, the carry and the last frame, with a caption (layout id, type, object,
 outcome, toppled flag, recovery count) and whether the re-run reproduced the gate row; `sheet compose` stacks the strips into
-`sheet_drop.png`, `sheet_move.png` and `sheet_noise.png`. A frame the episode never had is a blank tile.
+`sheet_drop.png`, `sheet_move.png` and `sheet_noise.png`. A frame the episode never had is a blank tile; an episode with no frames at all (the gate's
+index 112) is a strip of six blank tiles labelled `(none)`.
 
 Commands (robosuite image and its four read-only mounts as in the test section, plus a writable mount `-v "$PWD/outputs/gen_g2_data/gate_20261211:/out:rw"`;
 `python -m experiments.gen_g2_data.<module> ...` is the entry point, at most 8 containers at a time, `OMP_NUM_THREADS=1`):

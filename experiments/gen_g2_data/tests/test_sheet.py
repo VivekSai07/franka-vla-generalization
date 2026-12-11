@@ -118,6 +118,12 @@ class KeyTicks(unittest.TestCase):
         self.assertIsNone(t["carry"][0])
         self.assertEqual(t["mid_recovery"][0], (110 + 119) // 2)
 
+    def test_an_episode_with_no_frames_has_no_tick_at_all(self):
+        for kind in ("move", "drop", "noise"):
+            keys = s.key_ticks(kind, 0, [{"kind": "teleport", "tick": 0}], [], [], [[0, 5]] if kind == "noise" else [])
+            self.assertEqual([k["label"] for k in keys], list(s.LABELS))
+            self.assertEqual([k["tick"] for k in keys], [None] * len(s.LABELS))
+
     def test_every_tick_is_inside_the_episode(self):
         t = self.ticks(events=[{"kind": "force_open", "tick": 10_000}], recovery_log=[{"trigger": "lost_grasp", "tick": 9, "replan_tick": 10_001}])
         self.assertTrue(all(v[0] is None or 0 <= v[0] < len(self.phases) for v in t.values()))
