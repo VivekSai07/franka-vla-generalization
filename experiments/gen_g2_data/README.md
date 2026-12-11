@@ -93,13 +93,13 @@ in this order: `not_fired` (a `drop`/`move` disturbance did not fire, a `move` r
 grasp, or a `move` with no re-plan from the teleport), `recoveries_exhausted` or `expert` (the expert failed), then G1's `distractors`,
 `frames`, `replay`, `labels`, `schema`, `signals`. An admitted attempt writes, before its dataset episode, two sidecars in the shard:
 `episodes/episode_NNNN.npz` (the physics trace, `applied_action` and `label_action`, the three flag columns, the events and parameters, the
-scene and the draw) and `signals/episode_NNNN.npz` (S0's arrays); `validate.check_recorded_files` reads both back at the merge.
+scene and the draw) and `signals/episode_NNNN.npz` (S0's arrays); `validate.check_recorded_files` reads both back; `validate_dataset` calls it, and the merge module (Task 6, not yet written) will use it.
 
 `record.py` runs one mode per container, `python -m experiments.gen_g2_data.record`:
 
 | mode | what |
 |---|---|
-| `--gate DIR --shard k --shards n [--kind K]` | this worker's share (`attempts[k::n]`) of the 240 gate attempts, first attempt only, unrendered; one JSONL row each in `DIR/gate_<kind or all>_<kk>.jsonl`; refuses to overwrite |
+| `--gate DIR --shard k --shards n [--kind K]` | this worker's share (`attempts[k::n]`) of the gate attempts, filtered to `--kind` when given (`record.gate_shard`), first attempt only, unrendered; one JSONL row each in `DIR/gate_<kind or all>_<kk>.jsonl`; refuses to overwrite |
 | `--pilot DIR --shard k --slots S ...` | the named slots into a scratch shard `DIR/shard_<kk>`; a slot that exhausts its attempts is skipped instead of stopping the shard |
 | `--collect DIR --shard k [--shards N] [--resume]` | shard k of N (default 16, 75 slots each) into `DIR/shard_<kk>`: `plan.json`, `provenance.json`, `slots.json`, `journal.jsonl`, `dataset/`, `episodes/`, `signals/`, then `substitutions.json` and `done.json`; refuses an existing shard unless `--resume`, which also refuses a changed plan, provenance or slot list |
 | `--status DIR` | admissions and rejections per shard, then totals and rejections by kind, object and reason |
@@ -137,7 +137,7 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
 
-Robosuite image (all modules, about 7 minutes; `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
+Robosuite image (all modules, about 10 minutes (575.8 s measured, 138 tests); `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
 
 ```
 docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
@@ -148,5 +148,7 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -w /vla --entrypoint python vla-robosuite:1.5.2-mj3.4.0 \
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
+
+The two robosuite-only modules (`test_episode`, `test_expert`) skip when `mujoco.__version__` differs from `record.MUJOCO_VERSION` (3.4.0), so a robosuite-image run that reports `skipped=2` means the image's MuJoCo no longer matches that pin and must be investigated, not accepted.
 
 From a worktree, whose `outputs/` and `.cache/` are empty, take those sources from the main checkout instead of `$PWD`.
