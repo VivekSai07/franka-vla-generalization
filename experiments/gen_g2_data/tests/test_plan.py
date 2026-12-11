@@ -176,14 +176,15 @@ class RecoveryParamTests(unittest.TestCase):
 
     def test_drop_heights_and_durations(self):
         rows = _draws("drop")
-        self._check_drop(rows, 0.12)
+        self._check_drop(rows, 0.15)
         hs = [q["h"] for q in rows]
         self.assertLess(min(hs), 0.035)
-        self.assertGreater(max(hs), 0.115)
+        self.assertGreater(max(hs), 0.145)
         self.assertTrue(any(0.04 < h < 0.045 for h in hs) and any(0.055 < h < 0.06 for h in hs))
         self.assertEqual({q["d"] for q in rows}, set(range(5, 16)) - {10})
         planned = [e["params"] for e in _kind("drop", EPISODES + GATE)]
-        self._check_drop(planned, 0.12)
+        self._check_drop(planned, 0.15)
+        self.assertGreater(max(q["h"] for q in planned), 0.12)   # the planned slots do use the widened range
         self.assertEqual({q["d"] for q in planned}, set(range(5, 16)) - {10})
 
     def test_move_trigger_distance_and_uniform_direction(self):
@@ -220,14 +221,19 @@ class RecoveryParamTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.recovery_params("push", np.random.RandomState(0))
 
-    def test_the_u1_fallback_is_used_only_when_switched_on(self):
-        self.assertEqual(p.HEIGHTS, "base")
+    def test_the_u1_fallback_was_applied_on_2026_12_11_and_the_base_range_stays_documented(self):
+        self.assertEqual(p.HEIGHTS, "fallback")
         self.assertEqual(p.U1_FALLBACK, (0.03, 0.15))
-        self.assertLessEqual(max(q["h"] for q in _draws("drop")), 0.12)
-        with mock.patch.object(p, "HEIGHTS", "fallback"):
+        self.assertEqual(p.DROP_HEIGHT_M, (0.03, 0.12))   # the base range, kept as the record of what the pilot ran
+        self.assertEqual(PLAN["ranges"]["heights"], "fallback")
+        self.assertEqual(PLAN["ranges"]["drop_height_m"], (0.03, 0.15))
+        rows = _draws("drop")
+        self._check_drop(rows, 0.15)
+        self.assertGreater(max(q["h"] for q in rows), 0.14)
+        with mock.patch.object(p, "HEIGHTS", "base"):
             rows = _draws("drop")
-            self._check_drop(rows, 0.15)
-            self.assertGreater(max(q["h"] for q in rows), 0.14)
+            self._check_drop(rows, 0.12)
+            self.assertLessEqual(max(q["h"] for q in rows), 0.12)
             self.assertNotEqual(p.digest(p.build()), p.PLAN_SHA256)
         with mock.patch.object(p, "HEIGHTS", "wide"), self.assertRaises(ValueError):
             _draws("drop", 1)
@@ -314,7 +320,7 @@ class ReproducibilityTests(unittest.TestCase):
     def test_a_noncanonical_plan_is_refused(self):
         for mutate in (lambda q: q["episodes"][0]["start"].__setitem__(0, q["episodes"][0]["start"][0] + 1e-9),
                        lambda q: q["episodes"][3]["params"].__setitem__("d", 10),
-                       lambda q: q["ranges"].__setitem__("drop_height_m", [0.03, 0.15])):
+                       lambda q: q["ranges"].__setitem__("drop_height_m", [0.03, 0.12])):
             changed = copy.deepcopy(PLAN)
             mutate(changed)
             with self.assertRaises(ValueError):

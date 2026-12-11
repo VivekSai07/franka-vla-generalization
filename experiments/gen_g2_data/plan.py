@@ -50,7 +50,7 @@ OUTER_SHARE = g1.OUTER_SHARE
 HOME_JITTER_DEG_MAX = g1.HOME_JITTER_DEG_MAX
 
 # C3 / U1: `drop` release height and forced-open ticks; G0's test values (5 cm, 10 ticks) are excluded, not avoided by range.
-HEIGHTS = "base"               # "fallback" only if the drop pilot's topple share is under 25% (U1); re-pin the plan digest then
+HEIGHTS = "fallback"           # U1 applied 2026-12-11: the drop pilot's topple share was 22/96 = 22.9% < 25%; the plan digest is re-pinned below
 DROP_HEIGHT_M = (0.03, 0.12)
 U1_FALLBACK = (0.03, 0.15)
 DROP_HEIGHT_EXCLUDED_M = (0.045, 0.055)
@@ -67,7 +67,7 @@ BURST_TICKS = (5, 15)
 BURST_GAP_TICKS = (30, 60)
 BURSTS = math.ceil(MAX_TICKS / (BURST_GAP_TICKS[0] + BURST_TICKS[0]))
 
-PLAN_SHA256 = "b2f0a0ae3d9aa566299add9a51444fca4a8afeebd550c26498c7026e59dc606d"  # pinned 2026-12-07; test_plan
+PLAN_SHA256 = "e8ca698fdf2dfdc40ae88fcbb59d709479ca4dae1aebe79ce53bb302133b99b7"  # re-pinned 2026-12-11 (U1 height fallback); first pinned 2026-12-07 as b2f0a0ae…; test_plan
 
 
 def digest(value):

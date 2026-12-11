@@ -36,15 +36,17 @@ interpolation in these parameters (FAILURES #75):
 
 | kind | `params` |
 |---|---|
-| `drop` | `h`: release height of the target above its start, m, U[0.03, 0.12] without [0.045, 0.055]; `d`: forced-open ticks, uniform on {5, ..., 15} \ {10} |
+| `drop` | `h`: release height of the target above its start, m, U[0.03, 0.15] without [0.045, 0.055] (U1 fallback, applied 2026-12-11; the base range was [0.03, 0.12]); `d`: forced-open ticks, uniform on {5, ..., 15} \ {10} |
 | `move` | `t`: horizontal grasp-centre-to-target trigger distance, m, U[0.03, 0.10] without [0.055, 0.065]; `D`: teleport distance, m, U[0.04, 0.12] without [0.075, 0.085]; `angle`: teleport direction, rad, U[0, 2 pi) |
 | `noise` | `sigma`: per-joint offset standard deviation, rad, U[0.01, 0.03]; `bursts`: list of `[gap, length]` ticks, gap uniform on 30-60, length on 5-15 |
 
 `bursts` reads in order: burst i starts after `gap` ticks spent in the noise phases (`approach`, `descend`, `lift`, `move`) counted from
 the end of burst i-1 (burst 0: from the first noise-phase tick), and lasts `length` ticks. There are 35 pairs, more than any episode of
 `MAX_TICKS` = 1,200 can use; unused pairs are ignored. The per-joint offsets themselves are drawn by the noise driver at collection.
-`HEIGHTS = "base"`; U1's widening to `U1_FALLBACK` = [0.03, 0.15] (exclusion kept) is used only if `HEIGHTS = "fallback"`, set once
-before collection if the `drop` pilot's topple share is under 25%, which changes and re-pins the plan digest.
+`HEIGHTS = "fallback"`: U1's widening to `U1_FALLBACK` = [0.03, 0.15] (exclusion kept) was applied once on 2026-12-11, because the `drop` pilot's
+topple share was 22/96 = 22.9%, under 25%; it changed and re-pinned the plan digest (`PLAN_SHA256` = `e8ca698f…`, was `b2f0a0ae…` with
+`HEIGHTS = "base"`, `DROP_HEIGHT_M` = [0.03, 0.12], kept as the record of the base range). Gate rows written before the re-pin carry the old
+heights and are refused by `gate.check_rows`; the drop pilot is re-run on this plan.
 
 **Gate (C7).** 240 first attempts: 96 `drop`, 96 `move`, 48 `noise`; per kind equal per object (16/16/8) and per cell within an object,
 equal per distractor count, start regions 70/30, height strata within one of equal per kind and 48 each pooled; pooled 40 per object.
