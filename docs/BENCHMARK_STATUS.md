@@ -1,5 +1,14 @@
 # Franka benchmark: start here
 
+## G2 pilot gate failed three bars, accepted by the user, collection launched - 2026-12-11
+
+The recovering expert's pilot ([report](GEN_G2_GATE_20261211.md)): `drop` 84/90 feasible (bar 95%), `move` 93/96, noise 47/48; per object all at or above 90%;
+height quintile 3 43/48 (bar 90%); noise median per-burst hand deviation 9.13 mm (bar 10 mm); determinism 8/8 byte-equal. The `drop` topple share was 22.9%, then 20.8%
+after the pre-registered U1 widening of release heights to [3, 15] cm (it does not rise; U1 fires once). 5 of the 7 first-run `drop` failures are toppled milk or bottle
+re-grasps; **24 of 96 `move` attempts fire at tick 0** (a start-layout shift, not an interruption). The user accepted the gate with these caveats and asked for collection.
+Review before launch found two collector thresholds that would have killed shard 0 at slot 62 (FAILURES #78); fixed (36 attempts per slot, budget 120 per shard).
+Launched 16:13 as 16 shards from `.worktrees/g2-run` (commit `0ccf747`); admitted 11/1,200 after 7 minutes under a machine load of 65.
+
 ## G2 diagnosis from stored trials, spec drafted - 2026-12-07
 
 CPU only, no new rollouts ([report](GEN_G2_DIAGNOSIS_20261207.md)). **12 of A1's 15 failed `drop` recoveries are a tall target that fell over when released**

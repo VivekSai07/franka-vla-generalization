@@ -291,6 +291,14 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     Measured (`du`, 2026-12-07), it is about 15 GB, about 30 GB while shards and the merge coexist, and **about 42 GB at the lowest point, 2 GB
     above the stop line, and only if the shards are deleted after verification**. Caught before the spec went to the user. **Lesson (#51,
     #52, #61):** size from the measured predecessor artefact (`du` on the real folder), never from the predecessor's plan.
+78. **G2's collector abort thresholds were copied from G1's rate, and a simulation of the scheduler on the real plan showed shard 0 would die at slot 62.**
+    The collector took G1's 0.8 rejected attempts per slot (60 per shard) and the plan's 12 attempts per slot (4 scenes x 3 draws). G2 adds `infeasible_pose`
+    (cereal lying flat after a drop), which belongs to the scene, so a new expert draw barely helps: replaying `run_schedule`'s attempt logic unrendered on all 480 `drop`
+    slots found slot 62 failing all 12 attempts (admitted on the 13th, a fifth scene), which raises `SlotExhausted` and which `--resume` re-raises at once, and
+    shards with 37-51 simulated rejections against a budget of 60 that is unrecoverable once crossed. Found by a reviewer in the review before launch (the pilot's 240
+    first attempts never reach a second attempt). Fixed before any episode: 12 scenes per slot (36 attempts), budget 120, plan digest unchanged. **Lesson:** a
+    termination threshold that kills a shard and cannot be resumed is a gate; size it from a measured run of the real scheduler on the real plan, and rehearse the
+    worst slot, not the average one. The pilot measured first attempts only, so it said nothing about retries.
 
 Broader lessons — every "just increment a counter" or "just leave state alone on retry" assumption in the fixed-layout pipeline broke under broad_workspace retries. Rejections need explicit cleanup for every piece of shared state (LeRobot buffer + PNG dir + attempts dir semantics + admit-count invariant). And a result is only interpretable once you know what the *absence* of the treatment scores on the same protocol.
 

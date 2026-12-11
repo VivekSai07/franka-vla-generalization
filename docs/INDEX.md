@@ -42,6 +42,7 @@ later findings — add a new one and update the live documents.
 [HANDOFF_G2_20261207.md](HANDOFF_G2_20261207.md) — handoff for starting G2: state after G1, the user's G2 decisions, the step-by-step plan, open questions, stop points.
 [GEN_G1_20261115.md](GEN_G1_20261115.md) — G1 evaluation: A1 against A2 per axis and level, held and beats-A2 criterion (2 of 5 at the winner), failure classes, M0 nominal, the R4 scorecard, caveats.
 [GEN_G1_COLLECTION_20261111.md](GEN_G1_COLLECTION_20261111.md) — G1 randomized dataset: gates (incl. the lemon story), 46 rejections by group, merge, seal, shards deleted with consent, and the training run that followed.
+[GEN_G2_GATE_20261211.md](GEN_G2_GATE_20261211.md) — G2's expert pilot gate (three bars failed, accepted with caveats; U1 applied) and the pre-launch findings.
 [GEN_G2_DIAGNOSIS_20261207.md](GEN_G2_DIAGNOSIS_20261207.md) — before G2: A1's failures from stored traces (toppled `drop` targets, distractor classes, G1's rejections, held-out pairs) and the expert's lying-target probe. Spec: [G2 design](superpowers/specs/2026-12-07-g2-recovery-data-design.md).
 [GEN_G0_20261110.md](GEN_G0_20261110.md) — G0, the generalization benchmark on A2 and A0: five axes paired with nominal, no axis held, spatial 4/142, the prediction against the result, caveats.
 [VLA_INPUTS_M3B_20261109.md](VLA_INPUTS_M3B_20261109.md) — M3b, the box from pixels on A3's frozen policy (arms A5-A9, no training): A5 562/573, R = 0.81 of the A2-to-A3 gap, the corrupted-box arms, the detector gate, the prediction against the result, caveats.
