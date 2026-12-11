@@ -67,6 +67,14 @@ def bar_passes(v):
             "noise_success": v["noise_success"]["pass"]}
 
 
+def determinism_file(attempts=None, pid=1, digests=None):
+    """A determinism file as `run_determinism` writes it: by default the planned 8 attempts."""
+    attempts = attempts or g.determinism_attempts(ATTEMPTS)
+    digests = digests or [hashlib.sha256(str(n).encode()).hexdigest() for n in range(len(attempts))]
+    return {"attempts": [{"identity": a["identity"], "index": a["episode_index"], "kind": a["kind"], "digest": d}
+                         for a, d in zip(attempts, digests)], "pid": pid}
+
+
 NOISE_OK = [{"identity": "x", "dev": [0.02, 0.02, 0.02], "first_dev": 0.02, "unmeasured": 0, "timing_equal": True, "lengths_equal": True}]
 
 
@@ -168,6 +176,14 @@ class PerObjectAndQuintileBars(unittest.TestCase):
         v = g.verdict(rows(), NOISE_OK)
         self.assertEqual({o: t["feasible"] for o, t in v["per_object"].items()}, {o: 40 for o in OBJECTS})
         self.assertEqual({q: t["feasible"] for q, t in v["per_quintile"].items()}, {str(q): 48 for q in range(p.QUINTILES)})
+
+    def test_a_missing_planned_object_fails_the_gate_even_if_every_other_bar_passes(self):
+        without = [r for r in rows() if r["object"] != OBJECTS[0]]
+        v = g.verdict(without, NOISE_OK)
+        self.assertEqual(len(v["per_object"]), len(OBJECTS) - 1)
+        self.assertTrue(all(t["pass"] for t in v["per_object"].values()))
+        self.assertFalse(v["passed"])
+        self.assertTrue(g.verdict(rows(), NOISE_OK)["passed"])
 
     def test_counts_are_reported_per_object_beside_the_bar(self):
         obj = OBJECTS[0]
@@ -412,6 +428,12 @@ class RowFiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "differs from the plan"):
             g.check_rows(stale, ATTEMPTS)
 
+    def test_a_row_must_carry_the_planned_episode_index(self):
+        moved = rows()
+        moved[7] = {**moved[7], "index": 99}
+        with self.assertRaisesRegex(ValueError, "differs from the plan"):
+            g.check_rows(moved, ATTEMPTS)
+
 
 class Record(unittest.TestCase):
     def files(self, tmp):
@@ -423,10 +445,8 @@ class Record(unittest.TestCase):
                     "timing_equal": True, "lengths_equal": True, "sigma": a["params"]["sigma"]} for a in ATTEMPTS if a["kind"] == "noise"]
         for k in range(4):
             (noise_dir / f"noisedev_{k:02d}.json").write_text(json.dumps({"entries": entries[k::4]}))
-        digests = [hashlib.sha256(str(n).encode()).hexdigest() for n in range(8)]
-        for name in ("a", "b"):
-            (Path(tmp) / f"det_{name}.json").write_text(json.dumps({"attempts": [{"identity": f"i{n}", "index": n, "digest": d}
-                                                                                   for n, d in enumerate(digests)], "pid": 1}))
+        for pid, name in enumerate(("a", "b")):
+            (Path(tmp) / f"det_{name}.json").write_text(json.dumps(determinism_file(pid=pid)))
         return rows_dir, noise_dir
 
     def test_the_gate_record_carries_verdict_hashes_commit_digests_and_determinism(self):
@@ -459,6 +479,42 @@ class Record(unittest.TestCase):
             record = g.build_record(rows_dir, noise_dir, Path(tmp) / "det_a.json", Path(tmp) / "det_b.json", "abc", provenance=lambda: {})
         self.assertTrue(record["verdict"]["passed"])
         self.assertEqual((record["determinism"]["verdict"], record["gate_passed"]), ("differs", False))
+
+    def build(self, tmp, rows_dir, noise_dir):
+        return g.build_record(rows_dir, noise_dir, Path(tmp) / "det_a.json", Path(tmp) / "det_b.json", "abc", provenance=lambda: {})
+
+    def test_both_determinism_files_must_hold_the_planned_eight_attempts_in_order(self):
+        planned = g.determinism_attempts(ATTEMPTS)
+        stale_sets = {"another kind order": [*planned[3:6], *planned[:3], *planned[6:]],
+                      "one identity swapped": [*planned[:7], next(a for a in ATTEMPTS if a["kind"] == "noise" and a not in planned)],
+                      "the same set reversed": planned[::-1]}
+        for label, stale in stale_sets.items():
+            for stale_files in ("a", "b", "ab"):
+                with self.subTest(label, stale=stale_files), tempfile.TemporaryDirectory() as tmp:
+                    rows_dir, noise_dir = self.files(tmp)
+                    for pid, name in enumerate(("a", "b")):
+                        if name in stale_files:
+                            (Path(tmp) / f"det_{name}.json").write_text(json.dumps(determinism_file(stale, pid=pid)))
+                    with self.assertRaisesRegex(ValueError, "determinism"):
+                        self.build(tmp, rows_dir, noise_dir)
+
+    def test_a_determinism_file_with_a_wrong_kind_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows_dir, noise_dir = self.files(tmp)
+            a = json.loads((Path(tmp) / "det_a.json").read_text())
+            a["attempts"][0]["kind"] = "move"
+            (Path(tmp) / "det_a.json").write_text(json.dumps(a))
+            with self.assertRaisesRegex(ValueError, "determinism"):
+                self.build(tmp, rows_dir, noise_dir)
+
+    def test_the_same_file_or_a_copy_proves_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rows_dir, noise_dir = self.files(tmp)
+            (Path(tmp) / "det_b.json").write_bytes((Path(tmp) / "det_a.json").read_bytes())
+            with self.assertRaisesRegex(ValueError, "identical"):
+                self.build(tmp, rows_dir, noise_dir)
+            with self.assertRaisesRegex(ValueError, "identical"):
+                g.main(["compare", str(Path(tmp) / "det_a.json"), str(Path(tmp) / "det_a.json")])
 
     def test_the_record_refuses_to_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:

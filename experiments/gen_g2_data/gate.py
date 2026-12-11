@@ -108,7 +108,8 @@ def verdict(rows, noise=None):
 
     Keys: `per_kind`, `per_object`, `per_quintile` (tables of tallies), `noise_success`, `noise_median_max_dev_m` (the five bars, each with
     `pass`), `infeasible`, `not_fired` (totals), `topple_share` (float, drop rows), `topple`, `counts` (not_fired, no_loss, infeasible per
-    kind and per object), `yield` (admitted / feasible), `passed` (all five bars)."""
+    kind and per object), `yield` (admitted / feasible), `passed` (all five bars, with all three types, all quintiles and every planned
+    object present)."""
     rows = list(rows)
     _check(rows)
     by = lambda key, values: {v: [r for r in rows if str(r[key]) == str(v)] for v in values}
@@ -150,7 +151,8 @@ def verdict(rows, noise=None):
            "counts": counts, "yield": {"all": rate(rows), **{k: rate(v) for k, v in kinds.items()}},
            "fire_ticks": {k: fires(v) for k, v in kinds.items()}}
     bars = [*per_kind.values(), *per_object.values(), *per_quintile.values(), noise_success, deviation]
-    out["passed"] = bool(all(b["pass"] for b in bars) and len(per_kind) == 3 and len(per_quintile) == p.QUINTILES)
+    out["passed"] = bool(all(b["pass"] for b in bars) and len(per_kind) == 3 and len(per_quintile) == p.QUINTILES
+                         and set(p.OBJECTS) <= set(per_object))
     return out
 
 
@@ -170,7 +172,7 @@ def load_rows(directory):
 
 
 def check_rows(rows, attempts):
-    """Raises ValueError unless `rows` are exactly one row per planned gate attempt, with the planned kind, object, quintile and params."""
+    """Raises ValueError unless `rows` are exactly one row per planned gate attempt, with the planned index, kind, object, quintile and params."""
     seen = Counter(r["identity"] for r in rows)
     twice = sorted(i for i, n in seen.items() if n > 1)
     if twice:
@@ -182,7 +184,7 @@ def check_rows(rows, attempts):
         raise ValueError(f"gate rows missing {len(missing)} ({missing[:3]}), unplanned {len(extra)} ({extra[:3]})")
     for r in rows:
         a = planned[r["identity"]]
-        if any(r.get(key) != a[key] for key in ("kind", "object", "quintile", "params", "layout_id")):
+        if r["index"] != a["episode_index"] or any(r.get(key) != a[key] for key in ("kind", "object", "quintile", "params", "layout_id")):
             raise ValueError(f"gate row {r['identity']!r} differs from the plan; rows from another plan")
 
 
@@ -306,6 +308,23 @@ def run_determinism(attempts):
     return {"attempts": out, "pid": os.getpid(), "time": time.time()}
 
 
+def load_determinism(first, second, planned):
+    """The two determinism files as dicts. Raises ValueError if the files are byte-identical (the same file or a copy proves nothing) or if
+    either does not hold exactly the `planned` attempts (`determinism_attempts` of the plan), identity and kind, in order."""
+    if _sha256_file(first) == _sha256_file(second):
+        raise ValueError(f"determinism files {first} and {second} are identical (sha256); one run compared with itself proves nothing")
+    want = [(a["identity"], a["kind"]) for a in planned]
+    out = []
+    for path in (first, second):
+        data = json.loads(Path(path).read_text())
+        got = [(x.get("identity"), x.get("kind")) for x in data["attempts"]]
+        if got != want:
+            raise ValueError(f"determinism file {path} does not hold the planned {len(want)} attempts in order (identity, kind): "
+                             f"holds {got[:3]}..., planned {want[:3]}...")
+        out.append(data)
+    return out
+
+
 def compare_determinism(first, second):
     """"byte-equal" only if both runs are the same 8 attempts and every digest matches."""
     a, b = first["attempts"], second["attempts"]
@@ -332,7 +351,7 @@ def build_record(rows_dir, noise_dir, det_a, det_b, commit, provenance=contract.
     planned_noise = sorted(a["identity"] for a in plan["gate_attempts"] if a["kind"] == "noise")
     if sorted(e["identity"] for e in entries) != planned_noise:
         raise ValueError(f"noise files must hold each of the {len(planned_noise)} noise attempts once; hold {len(entries)}")
-    determinism = compare_determinism(json.loads(Path(det_a).read_text()), json.loads(Path(det_b).read_text()))
+    determinism = compare_determinism(*load_determinism(det_a, det_b, determinism_attempts(plan["gate_attempts"])))
     result = verdict(rows, entries)
     return {"commit": commit, "plan_sha256": p.digest(plan), "plan_pinned_sha256": p.PLAN_SHA256, "heights": p.HEIGHTS,
             "provenance_sha256": hashlib.sha256(json.dumps(provenance(), sort_keys=True).encode()).hexdigest(),
@@ -416,7 +435,7 @@ def main(argv=None):
     elif args.mode == "determinism":
         _write_new(args.out, run_determinism(p.build()["gate_attempts"]))
     elif args.mode == "compare":
-        out = compare_determinism(json.loads(Path(args.first).read_text()), json.loads(Path(args.second).read_text()))
+        out = compare_determinism(*load_determinism(args.first, args.second, determinism_attempts(p.build()["gate_attempts"])))
         print(json.dumps(out, indent=2))
         if args.out:
             _write_new(args.out, out)

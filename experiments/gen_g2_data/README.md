@@ -145,12 +145,14 @@ timing can differ after the first burst if the noisy run's phases move (they tra
 c picks, pick i is at position `i * n // c + n // (2 * c)`: 3 `drop` (positions 16, 48, 80 of 96), 3 `move` (same) and 2 `noise` (12, 36 of
 48), gate indices 16, 48, 80, 112, 144, 176, 204, 228. Each is run unrendered in two separate processes (`gate determinism`); the digest is
 the sha256 over labels, applied commands, qpos, ctrl and props_pose of every tick, the frame count, the expert's reason and the events (JSON,
-sorted keys, floats as exact hex, arrays as dtype, shape and bytes). `gate compare` says `byte-equal` only if all 8 match.
+sorted keys, floats as exact hex, arrays as dtype, shape and bytes). `gate compare` says `byte-equal` only if all 8 match. Both `compare` and `report`
+refuse a file that does not hold exactly these 8 attempts (identity and kind, in this order) and refuse two files with the same sha256 (one run
+compared with itself, or a copy).
 
 *Gate record.* `gate report` writes (never overwrites) a JSON with the verdict and every table, the sha256 of each row file, noise file and
 determinism file, the `--commit` it was run at (`git rev-parse HEAD` is not available in the container), the digest of `contract.provenance()`,
 the plan digest (and `heights`), the bars, the noise entries, the determinism comparison, and `gate_passed` (all five bars, byte-equal, and the
-plan digest equal to `PLAN_SHA256`). It refuses rows that are not exactly the 240 planned first attempts (kind, object, quintile, params).
+plan digest equal to `PLAN_SHA256`; the bars pass only with all three types, all five quintiles and all six planned objects present). It refuses rows that are not exactly the 240 planned first attempts (index, kind, object, quintile, params).
 
 *Contact sheet.* `sheet select` chooses 24 episodes, 8 per type, by a rule that looks at no outcome beyond two: up to 2 failed rows per type
 first (`admitted` false), then for `drop` the rows with `toppled` true until 4 are chosen (lying targets), then a fixed stride over the rest
