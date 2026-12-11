@@ -57,6 +57,10 @@ TOPPLED_DEG = 45.0
 WIDTH_SWEEP = 360            # yaws over a half turn: 0.5 degree steps
 FINGERS = ("left_finger", "right_finger")
 STOPS = ("not_fired", "infeasible_pose", "recoveries_exhausted")
+# The phase the driver is told while the expert waits for rest: not a noise phase, so no burst counts or starts (C4).
+WAIT_PHASE = "wait"
+# Round targets: a tilt is meaningless, so they never count as toppled (U1).
+ROUND = ("lemon",)
 
 
 def measure_max_grasp_width(model):
@@ -201,7 +205,8 @@ class RecoveringExpert(GenExpert):
                     target_xyz = data.xpos[target_body].copy()
                     if start_z is None:
                         start_z = float(target_xyz[2])
-                    event = driver.step(tick, name, finger_midpoint(model, data)[:2].copy(), target_xyz, start_z, closed_seen)
+                    event = driver.step(tick, WAIT_PHASE if waiting else name, finger_midpoint(model, data)[:2].copy(), target_xyz,
+                                        start_z, closed_seen)
                     if event is not None:
                         record = {"kind": event.kind, "tick": event.tick, **event.data}
                         events.append(record)
@@ -252,16 +257,17 @@ class RecoveringExpert(GenExpert):
                         if infeasible_pose(model, data, obj):
                             entry.update(replan_tick=tick, target_xyz=data.xpos[target_body].copy(),
                                          tilt_deg=tilt_deg(model, data, obj), infeasible=True)
-                            toppled = toppled or entry["tilt_deg"] > TOPPLED_DEG
+                            toppled = toppled or (entry["tilt_deg"] > TOPPLED_DEG and obj not in ROUND)
                             infeasible, reason = True, "infeasible_pose"
                             break
                         if placement(model, data, obj, bin_colour)["resting_in_bin"]:
                             entry.update(replan_tick=tick, target_xyz=data.xpos[target_body].copy(),
                                          tilt_deg=tilt_deg(model, data, obj), in_bin=True)
                             phase_index, start_time, trajectory = c.PHASE_NAMES.index("retract"), data.time, None
+                            grasp_lost = None
                         else:
                             entry.update(replan("lost_grasp", tick))
-                        entry["toppled"] = entry["tilt_deg"] > TOPPLED_DEG
+                        entry["toppled"] = entry["tilt_deg"] > TOPPLED_DEG and obj not in ROUND
                         toppled = toppled or entry["toppled"]
                         name = c.PHASE_NAMES[phase_index]
                     else:

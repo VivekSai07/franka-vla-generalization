@@ -236,6 +236,58 @@ class LostGrasp(unittest.TestCase):
         self.assertEqual([e["trigger"] for e in result["recovery_log"]], ["lost_grasp", "lost_grasp"])
 
 
+class WaitRulings(unittest.TestCase):
+    """Task 3 review rulings: no noise while waiting for rest, a round target never topples, a loss resolved in the bin is not stale."""
+
+    def test_noise_neither_counts_nor_starts_bursts_while_waiting_for_rest(self):
+        class DropAndNoise:
+            def __init__(self):
+                self.drop = disturb.Drop({"h": 0.07, "d": 12})
+                self.noise = disturb.Noise({"sigma": 0.02, "bursts": [[5, 5]] * 200}, np.random.RandomState(3))
+                self.phases = {}
+
+            def step(self, tick, phase, *args):
+                self.phases[tick] = phase
+                self.noise.step(tick, phase, *args)
+                return self.drop.step(tick, phase, *args)
+
+            def forced_open(self, tick):
+                return self.drop.forced_open(tick)
+
+            def offset(self, tick):
+                return self.noise.offset(tick)
+
+            def apply(self, tick, command):
+                return self.noise.apply(tick, command)
+
+            def summary(self):
+                return self.drop.summary()
+
+        driver = DropAndNoise()
+        result, _, traces = run(MILK, driver=driver)
+        waiting = [t for t in range(1, len(traces)) if traces[t - 1]["recovery_wait"]]
+        self.assertGreater(len(waiting), 3)
+        starts = {start for start, _ in driver.noise.summary()["noise_bursts"]}
+        for t in waiting:
+            self.assertNotIn(driver.phases[t], disturb.NOISE_PHASES, t)
+            self.assertFalse(result["noise_burst"][t], t)
+            self.assertNotIn(t, starts)
+
+    def test_a_round_target_is_never_toppled(self):
+        index, h, d = ROLLING_CASE
+        result, _, _ = run(index, driver=disturb.Drop({"h": h, "d": d}))
+        entry = result["recovery_log"][0]
+        self.assertGreater(entry["tilt_deg"], rx.TOPPLED_DEG)   # a lemon's tilt is meaningless: it rolled
+        self.assertEqual((entry["toppled"], result["toppled"]), (False, False))
+
+    def test_a_loss_that_ends_resting_in_the_bin_leaves_no_stale_carry_loss(self):
+        index, _ = LEAVERS[2]
+        result, _, _ = run(index)
+        self.assertTrue(result["recovery_log"][0]["in_bin"])
+        self.assertTrue(result["success"])
+        self.assertIsNone(result["grasp_lost_phase"])
+
+
 class Lying(unittest.TestCase):
     def test_lying_regrasp(self):
         """The probe's lying poses (the first six G1 layouts of milk, can and bottle, on their side about x and y), no driver: the plan

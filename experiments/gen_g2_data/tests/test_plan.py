@@ -259,6 +259,52 @@ class GateAttemptTests(unittest.TestCase):
         self.assertFalse({tuple(g["start"]) for g in GATE} & {tuple(e["start"]) for e in EPISODES})
 
 
+class AttemptTests(unittest.TestCase):
+    """Retries (G1's semantics): attempt k of a scene redraws the expert seed and the home jitter only; substitute scene r redraws the
+    scene and the recovery parameters inside the slot's stratum and kind (controller ruling: params fixed per slot across attempts)."""
+
+    def test_attempt_zero_is_the_planned_draw_and_later_ones_redraw_seed_and_jitter(self):
+        e = EPISODES[17]
+        self.assertEqual(p.attempt_draw(e, 0), {"seed": e["seed"], "home_pose_jitter_deg": e["home_pose_jitter_deg"]})
+        draws = [p.attempt_draw(e, k) for k in range(3)]
+        self.assertEqual(len({d["seed"] for d in draws}), 3)
+        self.assertEqual(len({tuple(d["home_pose_jitter_deg"]) for d in draws}), 3)
+        self.assertEqual(draws[2], p.attempt_draw(e, 2))
+        self.assertTrue(all(abs(v) <= p.HOME_JITTER_DEG_MAX and len(d["home_pose_jitter_deg"]) == 7
+                            for d in draws for v in d["home_pose_jitter_deg"]))
+        self.assertFalse({d["seed"] for d in draws[1:]} & set(PLAN["rng_seeds"].values()))
+        for bad in (-1, 1.0, True):
+            with self.assertRaises(ValueError):
+                p.attempt_draw(e, bad)
+
+    def test_a_substitute_redraws_scene_and_params_inside_the_stratum_and_kind(self):
+        for e in (_kind("drop")[3], _kind("move")[5], _kind("noise")[7], GATE[100]):
+            self.assertIs(p.resample_start(e, 0), e)
+            s = p.resample_start(e, 2)
+            for key in ("episode_index", "split", "kind", "cell", "distractor_count", "quintile", "region", "object", "bin", "instruction"):
+                self.assertEqual(s[key], e[key], key)
+            self.assertEqual((s["identity"], s["layout_id"]), (f"{e['identity']}:r2", f"{e['layout_id']}_r2"))
+            self.assertNotEqual(s["start"], e["start"])
+            self.assertNotEqual(s["condition_sha256"], e["condition_sha256"])
+            self.assertNotEqual(s["seed"], e["seed"])
+            self.assertEqual(set(s["params"]), set(e["params"]))
+            self.assertNotEqual(s["params"], e["params"])
+            self.assertEqual(p.digest(s), p.digest(p.resample_start(e, 2)))
+            self.assertEqual(s["condition"]["pool"], "train")
+            self.assertEqual(len(s["distractors"]), s["prop_distractors"])
+            self.assertEqual(p.quintile_of(s["condition"]["table_offset_m"]), s["quintile"])
+            self.assertNotEqual(p.attempt_draw(s, 1)["seed"], p.attempt_draw(e, 1)["seed"])
+        with self.assertRaises(ValueError):
+            p.resample_start(EPISODES[0], -1)
+
+    def test_shards_are_sixteen_contiguous_blocks_of_the_1200_slots(self):
+        blocks = [p.shard_slots(k, 16) for k in range(16)]
+        self.assertEqual([len(b) for b in blocks], [75] * 16)
+        self.assertEqual([s for b in blocks for s in b], list(range(1200)))
+        with self.assertRaises(ValueError):
+            p.shard_slots(16, 16)
+
+
 class ReproducibilityTests(unittest.TestCase):
     def test_the_plan_is_byte_deterministic_and_pinned(self):
         self.assertEqual(p.digest(p.build()), p.digest(PLAN))

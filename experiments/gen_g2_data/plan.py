@@ -273,6 +273,44 @@ def build(manifest=None) -> dict:
     )
 
 
+ATTEMPTS_PER_LAYOUT = g1.ATTEMPTS_PER_LAYOUT
+MAX_SUBSTITUTIONS = g1.MAX_SUBSTITUTIONS
+
+
+def attempt_draw(episode, k):
+    """Seed and home jitter for attempt k of a scene (G1's semantics); k=0 is the planned draw. Params, the move-angle and the noise
+    streams are the scene's own and do not change with k."""
+    if type(k) is not int or k < 0:
+        raise ValueError("attempt index must be a non-negative integer")
+    if k == 0:
+        return {"seed": episode["seed"], "home_pose_jitter_deg": list(episode["home_pose_jitter_deg"])}
+    prefix = f"{episode['identity']}:attempt:{k}"
+    return {"seed": seed(f"{prefix}:expert"), "home_pose_jitter_deg": _jitter(prefix)}
+
+
+def resample_start(episode, r):
+    """The same slot (kind, cell, distractor count, quintile, region) with a freshly drawn scene and recovery parameters (same
+    distributions, seeds derived from the substitute identity `<identity>:r<r>`); r=0 is the planned one."""
+    if type(r) is not int or r < 0:
+        raise ValueError("resample index must be a non-negative integer")
+    if r == 0:
+        return episode
+    identity = f"{episode['identity']}:r{r}"
+    stratum = dict(cell=tuple(episode["cell"]), distractor_count=episode["distractor_count"], quintile=episode["quintile"],
+                   region=episode["region"])
+    return {**episode, "layout_id": f"{episode['layout_id']}_r{r}", "identity": identity,
+            **_episode(identity, episode["kind"], stratum, {}, None)}
+
+
+def shard_slots(k, shards, total=ADMIT_COUNT):
+    """Contiguous slot block of shard k; the blocks partition 0..total-1 in order (the first `total % shards` are one slot longer)."""
+    if not 0 <= k < shards <= total:
+        raise ValueError(f"shard {k} of {shards} does not partition {total} slots")
+    size, extra = divmod(total, shards)
+    first = k * size + min(k, extra)
+    return list(range(first, first + size + (1 if k < extra else 0)))
+
+
 def validate_plan(plan):
     if digest(plan) != digest(build()) or digest(plan) != PLAN_SHA256:
         raise ValueError("Noncanonical G2 plan; no count/seed/layout/parameter overrides")
