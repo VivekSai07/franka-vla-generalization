@@ -28,9 +28,14 @@ import numpy as np
 from experiments.gen_g2_data import contract
 from experiments.gen_g2_data import plan as p
 
-# Per shard (75 slots): G1's 150 per 187.5 slots, i.e. 0.8 rejected attempts per slot.
-REJECTION_BUDGET = 60
-MAX_ATTEMPTS_PER_SLOT = p.ATTEMPTS_PER_LAYOUT * (p.MAX_SUBSTITUTIONS + 1)
+# Per shard (75 slots). Simulated rejections per shard on the real plan, before any episode was collected: at most 51 (shard 5), with
+# `infeasible_pose` (a cereal drop that lies flat, a property of the scene) the largest share; 120 is about twice the worst shard.
+# G1's 0.8 per slot (60 per shard) was too tight for this plan.
+REJECTION_BUDGET = 120
+# Scenes tried per slot (scene r = 0..11, three draws each): the plan's MAX_SUBSTITUTIONS (3) is not enough, since an infeasible scene
+# is infeasible for every draw and the simulation found a slot (62, cereal drop) that needs r = 4. `plan.resample_start` accepts any r.
+MAX_SCENES_PER_SLOT = 12
+MAX_ATTEMPTS_PER_SLOT = p.ATTEMPTS_PER_LAYOUT * MAX_SCENES_PER_SLOT
 CHECK_EVERY = 5
 MUJOCO_VERSION = "3.4.0"
 FLAG_FEATURES = {
@@ -150,6 +155,7 @@ def run_schedule(plan, execute, journal_path, commit, slots, resume=False, max_a
             layout = p.resample_start(episode, r)
             draw = p.attempt_draw(layout, k)
             started = time.monotonic()
+            result = frames = verdict = None   # release the previous attempt's frames and trace before the next one runs
             result, frames, verdict = execute(layout, draw)
             wall = time.monotonic() - started
             details = verdict.get("details", {})

@@ -110,10 +110,15 @@ scene and the draw) and `signals/episode_NNNN.npz` (S0's arrays); `validate.chec
 | `--status DIR` | admissions and rejections per shard, then totals and rejections by kind, object and reason |
 
 A rejected attempt retries the same slot: attempt a uses scene r = a // 3 (r > 0 a substitute scene of the same slot, kind and stratum, with
-its own recovery parameters) and expert draw k = a % 3; a slot that fails all 12 attempts stops the shard (`SlotExhausted`). The journal
+its own recovery parameters) and expert draw k = a % 3. A slot gets `MAX_SCENES_PER_SLOT` = 12 scenes (r = 0..11, so `MAX_ATTEMPTS_PER_SLOT` = 36
+attempts) and stops the shard if all fail (`SlotExhausted`): infeasibility belongs to the scene, so a new draw on the same scene barely helps,
+and a simulation of the plan found a cereal `drop` slot (62) whose first 12 attempts, scenes 0-3, were all `infeasible_pose` and which is admitted
+on scene 4. This cap is the collector's, not the plan's `MAX_SUBSTITUTIONS` (the plan and its digest are unchanged; `plan.resample_start` accepts any r).
+The journal
 line is written after the episode is committed, so it never claims an episode the dataset lacks. The rejection budget is **per shard**:
-`REJECTION_BUDGET` = 60 rejected attempts over a shard's 75 slots (G1's 0.8 per slot); the 61st raises `BudgetExhausted`, also on resume
-from a journal that already holds more. Every 5 admitted episodes the shard also checks the 60 GiB disk floor (`contract.MIN_FREE_BYTES`) and that `provenance()` is
+`REJECTION_BUDGET` = 120 rejected attempts over a shard's 75 slots, about twice the worst shard of a simulation of the plan's rejections
+(51 for shard 5, before any episode was collected; `infeasible_pose` the largest share); the 121st raises `BudgetExhausted`, also on resume
+from a journal that already holds more, and the merge refuses a shard above it. Every 5 admitted episodes the shard also checks the 60 GiB disk floor (`contract.MIN_FREE_BYTES`) and that `provenance()` is
 unchanged. `--gate`, `--pilot` and `--collect` exit unless MuJoCo is 3.4.0 (the robosuite image). The scheduler is tested with a fake
 executor, the real path in `tests/test_episode.py`, and the argument parsing in `main` by no test.
 
@@ -203,8 +208,10 @@ whose admitted slots are not exactly the shard's, in order (and, over all shards
 `REJECTION_BUDGET` rejected attempts; a `done.json` whose admitted / rejected counts or slot range differ from the journal; a
 `substitutions.json` that differs from the journal's; a shard dataset whose episode lengths are not the journal's frame counts; and too little
 disk (free space after the copy must stay above `MIN_FREE_BYTES`, 60 GiB; the merged root is about the size of the shards' datasets).
-`merge` refuses an existing `NAME`, so a run that fails after writing leaves its root for inspection; finish it with `verify`, `validate`
-and `seal`, and do not delete it without the user's consent.
+`merge` refuses an existing `NAME`. A merge that fails after it created the root (a failed aggregate or `verify`) leaves a partial root that no
+mode accepts (`merge` refuses it, `verify`, `validate` and `seal` need its `merge.json`, which is written only after `verify` passed): report it,
+merge again under a new `--run` name, and do not delete the partial root without the user's consent. `merge --no-seal` followed by `seal` is the
+only supported split (a root whose validation failed can be re-validated with `validate`; a change of source makes `seal` refuse, as `provenance()` differs).
 
 *`verify`* checks, per episode and against its shard's episode: the length and the task string; every data column (the state, the action
 label, the timestamps and frame indices, `forced_open`, `noise_burst`, `recovery_index`) for equal values, shape and dtype, and the column set
@@ -260,7 +267,7 @@ The others run in both images:
 | `test_plan` | either | `outputs/props_p2_data` (M0's forbidden set reads it) |
 | `test_disturb`, `test_record`, `test_validate`, `test_fork_hygiene`, `test_gate`, `test_sheet`, `test_merge` | either | none |
 
-G0's plan is rebuilt from `gen_eval.plan`, so no `outputs/gen_g0` mount is needed. Admission image (the three robosuite modules skip; 201 tests, `OK (skipped=3)`, 269 s measured):
+G0's plan is rebuilt from `gen_eval.plan`, so no `outputs/gen_g0` mount is needed. Admission image (the three robosuite modules skip; 204 tests, `OK (skipped=3)`, 339 s measured):
 
 ```
 docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
@@ -272,7 +279,7 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
 
-Robosuite image (all modules, about 14 minutes (824.6 s measured, 239 tests, no skips); `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
+Robosuite image (all modules, about 16 minutes (979 s measured on a loaded machine, 242 tests, no skips); `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
 
 ```
 docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \

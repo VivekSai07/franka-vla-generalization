@@ -98,20 +98,33 @@ class ShardSchedulerTests(unittest.TestCase):
         self.assertTrue(self.log[0].startswith("G2 shard=6 slot=450 kind=move "))
 
     def test_a_slot_failing_every_scene_stops_the_shard_and_is_skipped_only_in_a_pilot(self):
-        with self.assertRaises(r.SlotExhausted):
-            self.run_(Fake(reject={(20, a) for a in range(12)}), [20, 21])
+        cap = r.MAX_ATTEMPTS_PER_SLOT
+        self.assertEqual((r.MAX_SCENES_PER_SLOT, cap), (12, 36))
+        with self.assertRaises(r.SlotExhausted) as raised:
+            self.run_(Fake(reject={(20, a) for a in range(cap)}), [20, 21])
+        self.assertIn("36 attempts on 12 scenes", str(raised.exception))
         self.journal.unlink()
-        fake = Fake(reject={(20, a) for a in range(12)})
-        self.assertEqual(self.run_(fake, [20, 21], strict=False), {"admitted": 1, "rejected": 12})
+        fake = Fake(reject={(20, a) for a in range(cap)})
+        self.assertEqual(self.run_(fake, [20, 21], strict=False), {"admitted": 1, "rejected": 36})
+
+    def test_a_slot_that_fails_35_attempts_is_admitted_on_the_36th_on_its_twelfth_scene(self):
+        fake = Fake(reject={(62, a) for a in range(35)})
+        self.assertEqual(self.run_(fake, [62]), {"admitted": 1, "rejected": 35})
+        line = r.read_journal(self.journal)[-1]
+        self.assertTrue(line["admitted"])
+        self.assertEqual((line["attempt"], line["r"], line["k"]), (35, 11, 2))
+        self.assertEqual(line["identity"], f"{PLAN['episodes'][62]['identity']}:r11")
+        self.assertEqual(r.substitutions_of(r.read_journal(self.journal)), {"62": 11})
+        self.assertEqual(len({c[2] for c in fake.executed}), 12)   # twelve different scenes
 
     def test_the_budget_is_per_shard(self):
-        self.assertEqual(r.REJECTION_BUDGET, 60)
-        slots = p.shard_slots(0, 16)[:20]
+        self.assertEqual(r.REJECTION_BUDGET, 120)
+        slots = p.shard_slots(0, 16)[:40]
         reject = {(s, a) for s in slots for a in range(3)}
-        self.assertEqual(self.run_(Fake(reject=reject), slots)["rejected"], 60)
+        self.assertEqual(self.run_(Fake(reject=reject), slots)["rejected"], 120)
         self.journal.unlink()
         with self.assertRaises(r.BudgetExhausted):
-            self.run_(Fake(reject=reject), slots, budget=59)
+            self.run_(Fake(reject=reject), slots, budget=119)
 
     def test_resume_continues_and_refuses_mismatches(self):
         slots = p.shard_slots(1, 16)

@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -289,14 +290,20 @@ class RefusalsTests(Fixture):
             r._write_json(s / "shard_01/substitutions.json", {})
         self.refused("subs", subs, "substitutions")
 
-    def test_more_rejections_than_the_budget_is_refused(self):
-        def damage(s):
-            path = s / "shard_00/journal.jsonl"
-            extra = json.dumps({"slot": 0, "admitted": False, "reason": "no_loss", "frames": 0}) + "\n"
-            path.write_text(extra * (r.REJECTION_BUDGET + 1) + path.read_text())
-            done = read_json(s / "shard_00/done.json")
-            r._write_json(s / "shard_00/done.json", {**done, "rejected": r.REJECTION_BUDGET + 1})
-        self.refused("budget", damage, "budget")
+    def rejections(self, shards, total):
+        """Shard 0's journal and `done.json` agreeing on `total` rejected attempts (its fixture journal holds one)."""
+        path = shards / "shard_00/journal.jsonl"
+        extra = json.dumps({"slot": 0, "admitted": False, "reason": "no_loss", "frames": 0}) + "\n"
+        path.write_text(extra * (total - 1) + path.read_text())
+        done = read_json(shards / "shard_00/done.json")
+        r._write_json(shards / "shard_00/done.json", {**done, "rejected": total})
+
+    def test_more_rejections_than_the_budget_is_refused_and_exactly_the_budget_is_not(self):
+        self.refused("budget", lambda s: self.rejections(s, r.REJECTION_BUDGET + 1), "budget")
+        shards, _ = self.copy_of("at_budget")
+        self.rejections(shards, r.REJECTION_BUDGET)
+        roots, journal = m.check_shards(shards, SHARDS, PLAN, PROVENANCE, slots_of)
+        self.assertEqual(sum(not j["admitted"] for j in journal), r.REJECTION_BUDGET)
 
     def test_a_dataset_that_does_not_hold_the_journals_lengths_is_refused(self):
         def damage(s):
@@ -364,6 +371,22 @@ class FinishTests(Fixture):
         merged, _, _ = self.finished(lambda root: {"episodes": 7})
         with self.assertRaises(SystemExit):
             m.finish(merged, PLAN, PROVENANCE, self.journal, validate=lambda *a: {})
+
+
+class FailedMergeTests(Fixture):
+    def test_a_merge_that_fails_after_creating_the_root_leaves_a_root_no_mode_accepts(self):
+        out = self.base / "failed_out"
+        with mock.patch.object(m, "verify", side_effect=ValueError("column differs")):
+            with self.assertRaises(ValueError):
+                m.merge_shards(self.shards_dir, out, SHARDS, PLAN, PROVENANCE, slots_of=slots_of, min_free=0)
+        self.assertTrue(out.exists() and not (out / "merge.json").exists())
+        with self.assertRaises(SystemExit):
+            m.merge_shards(self.shards_dir, out, SHARDS, PLAN, PROVENANCE, slots_of=slots_of, min_free=0)
+        root = self.base / "outputs"
+        shutil.copytree(out, root / "gen_g2_data/failed_run")
+        with self.assertRaises(SystemExit) as raised:
+            m._existing_root("failed_run", root=self.base)
+        self.assertIn("not a merged root", str(raised.exception))
 
 
 class RunPathTests(unittest.TestCase):

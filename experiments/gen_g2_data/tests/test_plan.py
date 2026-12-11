@@ -303,6 +303,23 @@ class AttemptTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.resample_start(EPISODES[0], -1)
 
+    def test_every_scene_a_slot_may_try_is_distinct_valid_and_outside_the_plan(self):
+        """The collector tries up to `record.MAX_SCENES_PER_SLOT` = 12 scenes per slot (r = 0..11), beyond the plan's MAX_SUBSTITUTIONS."""
+        planned = {e["identity"] for e in PLAN["episodes"]} | {e["layout_id"] for e in PLAN["episodes"]}
+        seeds = set(PLAN["rng_seeds"].values())
+        for e in (PLAN["episodes"][62], _kind("move")[5], _kind("noise")[7]):
+            scenes = [p.resample_start(e, r) for r in range(12)]
+            self.assertEqual(len({s["identity"] for s in scenes}), 12)
+            self.assertEqual(len({s["condition_sha256"] for s in scenes}), 12)
+            self.assertEqual(len({s["seed"] for s in scenes}), 12)
+            for r, s in enumerate(scenes[1:], 1):
+                self.assertTrue(s["identity"].endswith(f":r{r}") and s["layout_id"].endswith(f"_r{r}"))
+                self.assertNotIn(s["identity"], planned)
+                self.assertNotIn(s["layout_id"], planned)
+                self.assertNotIn(s["seed"], seeds)
+                p.condition_of(s).check()
+                self.assertEqual(s["condition"]["pool"], "train")
+
     def test_shards_are_sixteen_contiguous_blocks_of_the_1200_slots(self):
         blocks = [p.shard_slots(k, 16) for k in range(16)]
         self.assertEqual([len(b) for b in blocks], [75] * 16)
