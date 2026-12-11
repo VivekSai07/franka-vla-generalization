@@ -15,6 +15,8 @@ G2 seal will record) and cannot change after `--collect`.
 | `episode.py` | one attempt (`run_attempt`), its exact replay with events (`replay_signals`, `check_applied`), `distractor_contacts` | robosuite |
 | `validate.py` | admission of one attempt (`admit`), the rejection report, dataset validation, fingerprint, seal; imports no simulator | either |
 | `record.py` | the collector CLI and scheduler (`run_schedule`); executing an attempt needs the robosuite image, the scheduler and `--status` do not | either (`--gate`, `--pilot`, `--collect` exit unless MuJoCo is 3.4.0) |
+| `gate.py` | the pilot gate (C7): the five bars over the gate rows (`verdict`), the noise deviation against the sigma = 0 run, determinism digests, the gate record (`report`) | either (`noise-deviation` and `determinism` need the robosuite image) |
+| `sheet.py` | the 24-episode contact sheet: the selection rule, key frames, rendering, PNG composition | either (`render` needs the robosuite image) |
 
 **Scenes (C1).** Each slot is one instruction cell and one scene drawn exactly as G1 draws it, from the **train** pools only, as a
 `gen_scene.Condition(pool="train")`: lights, table/floor/wall textures, table height (five equal strata of -7 to +12 cm), bin shift,
@@ -112,18 +114,81 @@ from a journal that already holds more. Every 5 admitted episodes the shard also
 unchanged. `--gate`, `--pilot` and `--collect` exit unless MuJoCo is 3.4.0 (the robosuite image). No collection has been run yet: the
 scheduler is tested with a fake executor, the real path in `tests/test_episode.py`, and the argument parsing in `main` by no test.
 
-**Tests.** `tests/`, from the repository mounted read-only at `/vla`; flags as in [docs/OPERATIONS.md](../../docs/OPERATIONS.md). Two
-modules build the robosuite scene and run **only in the robosuite image** (`vla-robosuite:1.5.2-mj3.4.0`, MuJoCo 3.4.0): `test_episode` and
-`test_expert`. In any other image they skip with a message saying so; in the robosuite image nothing skips, and a missing mount fails.
+**Pilot gate and contact sheet (Task 5, C7).** `record --gate` writes one JSONL row per first attempt; `gate.verdict(rows, noise)` reads them.
+The bars are constants in `gate.py`, never arguments, and do not move after the pilot runs:
+
+| bar | over | passes when |
+|---|---|---|
+| `per_kind` | feasible attempts of `drop` (96), `move` (96), `noise` (48) | success at least 95% (at most 4, 4 and 2 failures) |
+| `per_object` | feasible attempts pooled over the three types (40 per object) | at least 90% (36 of 40 passes, 35 fails) |
+| `per_quintile` | feasible attempts pooled over the three types (48 per height quintile) | at least 90% (44 of 48 passes, 43 fails) |
+| `noise_success` | feasible `noise` attempts | at least 95% |
+| `noise_median_max_dev_m` | all bursts of all 48 noise episodes | median of the burst's largest hand deviation from the sigma = 0 run of the same draw at least 0.01 m |
+
+Success is the row's `expert_success`; the denominator is the rows with `feasible` true (only `infeasible_pose` rows leave it; `not_fired`
+and `no_loss` rows stay in under their `expert_success`). Rates are compared in exact integers (`count * 100 >= bar_pct * denominator`).
+Reported beside every bar and never a bar: counts of `not_fired`, `no_loss` and `infeasible_pose` per type and per object, `admitted /
+feasible` (the collection yield) per type, the fire-tick summary per type (a `move` whose trigger fires at tick 0 is only a different start
+layout), the topple share (`drop` rows with `toppled` over all `drop` rows, and whether it is under 0.25, the U1 trigger, which nothing here
+acts on), and for noise the median over first bursts only and the median with one more tick after each burst (`median_next_tick`: a tick's
+observation precedes its command, so the last command's effect shows a tick after the burst; the bar's window is the burst's own ticks).
+
+*Noise deviation.* Each noise attempt is run twice with `plan.attempt_draw(attempt, 0)`: as planned, and with `sigma` replaced by 0 (same scene,
+seed, home jitter, noise stream and burst timing: a burst draws its 7 offsets even at sigma 0, so the stream advances identically, and the
+expert re-anchors after the burst in both). The hand is the finger midpoint (`expert.finger_midpoint`) from forward kinematics of each
+tick's recorded `qpos` (no physics re-run with other settings). A burst's deviation is the largest 3-D distance over the ticks
+`[start, start + length)` of the noisy run; ticks beyond the shorter run are ignored, a burst with no tick to compare counts as 0.0 and is
+counted in `unmeasured`, and a pair whose burst timing or frame count differs is listed per episode (`timing_differs`, `lengths_differ`). Burst
+timing can differ after the first burst if the noisy run's phases move (they transition on time, not on state, unless a recovery begins).
+
+*Determinism.* `determinism_attempts` takes 8 gate attempts by a fixed stride: within each type's attempts in plan order (n of them) and for
+c picks, pick i is at position `i * n // c + n // (2 * c)`: 3 `drop` (positions 16, 48, 80 of 96), 3 `move` (same) and 2 `noise` (12, 36 of
+48), gate indices 16, 48, 80, 112, 144, 176, 204, 228. Each is run unrendered in two separate processes (`gate determinism`); the digest is
+the sha256 over labels, applied commands, qpos, ctrl and props_pose of every tick, the frame count, the expert's reason and the events (JSON,
+sorted keys, floats as exact hex, arrays as dtype, shape and bytes). `gate compare` says `byte-equal` only if all 8 match.
+
+*Gate record.* `gate report` writes (never overwrites) a JSON with the verdict and every table, the sha256 of each row file, noise file and
+determinism file, the `--commit` it was run at (`git rev-parse HEAD` is not available in the container), the digest of `contract.provenance()`,
+the plan digest (and `heights`), the bars, the noise entries, the determinism comparison, and `gate_passed` (all five bars, byte-equal, and the
+plan digest equal to `PLAN_SHA256`). It refuses rows that are not exactly the 240 planned first attempts (kind, object, quintile, params).
+
+*Contact sheet.* `sheet select` chooses 24 episodes, 8 per type, by a rule that looks at no outcome beyond two: up to 2 failed rows per type
+first (`admitted` false), then for `drop` the rows with `toppled` true until 4 are chosen (lying targets), then a fixed stride over the rest
+(the rule is `sheet.RULE`, and is stored in `manifest.json` with the rows' hashes and why each episode was chosen). `sheet render` re-runs each
+chosen attempt with rendering (the same draw as the gate attempt, main camera `observation.images.image`, half resolution) and writes a
+six-frame strip: start, the disturbance, the re-plan, mid-recovery, the carry and the last frame, with a caption (layout id, type, object,
+outcome, toppled flag, recovery count) and whether the re-run reproduced the gate row; `sheet compose` stacks the strips into
+`sheet_drop.png`, `sheet_move.png` and `sheet_noise.png`. A frame the episode never had is a blank tile.
+
+Commands (robosuite image and its four read-only mounts as in the test section, plus a writable mount `-v "$PWD/outputs/gen_g2_data/gate_20261211:/out:rw"`;
+`python -m experiments.gen_g2_data.<module> ...` is the entry point, at most 8 containers at a time, `OMP_NUM_THREADS=1`):
+
+```
+record --gate /out --shard K --shards 8            K = 0..7                       the 240 gate rows (gate_all_0K.jsonl)
+gate noise-deviation --out /out/noise --shard K --shards 8                        the 48 noise attempts, each with sigma and with 0
+gate determinism --out /out/determinism_a.json                                    process A; then the same into determinism_b.json (a second container)
+gate compare /out/determinism_a.json /out/determinism_b.json --out /out/determinism_compare.json
+sheet select --rows /out --out /out/sheet
+sheet render --out /out/sheet --shard K --shards 8                                K = 0..7
+sheet compose --out /out/sheet
+gate report --rows /out --noise /out/noise --det-a /out/determinism_a.json --det-b /out/determinism_b.json --commit <git rev-parse HEAD> --out /out/gate_record.json
+```
+
+`gate report` and `sheet select` / `compose` run in either image; the others in the robosuite image. No pilot has been run yet.
+
+**Tests.** `tests/`, from the repository mounted read-only at `/vla`; flags as in [docs/OPERATIONS.md](../../docs/OPERATIONS.md). Three
+modules build the robosuite scene and run **only in the robosuite image** (`vla-robosuite:1.5.2-mj3.4.0`, MuJoCo 3.4.0): `test_episode`,
+`test_expert` and `test_gate_sim` (one real noise attempt with and without sigma, the hand from qpos, a rendered strip). In any other image they skip with a message saying so; in the robosuite image nothing skips, and a missing mount fails.
 The others run in both images:
 
 | module | image | read-only mounts it needs (a missing one fails, never skips) |
 |---|---|---|
 | `test_episode` | robosuite | `outputs/gen_g1_data`, `outputs/props_p2_data`, `outputs/vla_inputs_signals`, `.cache/gen_textures` |
 | `test_expert` | robosuite | `outputs/gen_g1_data`, `.cache/gen_textures` |
+| `test_gate_sim` | robosuite | `.cache/gen_textures` |
 | `test_contract` | either | `outputs/gen_g1_data`, `outputs/props_p2_data` |
 | `test_plan` | either | `outputs/props_p2_data` (M0's forbidden set reads it) |
-| `test_disturb`, `test_record`, `test_validate`, `test_fork_hygiene` | either | none |
+| `test_disturb`, `test_record`, `test_validate`, `test_fork_hygiene`, `test_gate`, `test_sheet` | either | none |
 
 G0's plan is rebuilt from `gen_eval.plan`, so no `outputs/gen_g0` mount is needed. Admission image (the two robosuite modules skip):
 
@@ -137,7 +202,7 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
 
-Robosuite image (all modules, about 10 minutes (575.8 s measured, 138 tests); `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
+Robosuite image (all modules, about 11 minutes (626.6 s measured, 205 tests); `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
 
 ```
 docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
@@ -149,6 +214,6 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
 
-The two robosuite-only modules (`test_episode`, `test_expert`) skip when `mujoco.__version__` differs from `record.MUJOCO_VERSION` (3.4.0), so a robosuite-image run that reports `skipped=2` means the image's MuJoCo no longer matches that pin and must be investigated, not accepted.
+The three robosuite-only modules (`test_episode`, `test_expert`, `test_gate_sim`) skip when `mujoco.__version__` differs from `record.MUJOCO_VERSION` (3.4.0), so a robosuite-image run that reports `skipped=3` means the image's MuJoCo no longer matches that pin and must be investigated, not accepted.
 
 From a worktree, whose `outputs/` and `.cache/` are empty, take those sources from the main checkout instead of `$PWD`.
