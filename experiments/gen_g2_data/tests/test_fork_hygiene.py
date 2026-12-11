@@ -70,7 +70,8 @@ class RunsItsOwnCode(unittest.TestCase):
     def test_no_g1_identity_literal_survives_the_fork(self):
         for path in [PACKAGE / name for name in MODULES]:
             text = "\n".join(code_lines(path))
-            for residue in ('"gen:g1"', "'gen:g1'", "gen:g1:", "gen_g1_v1", "outputs/gen_g1", "20261110", "2026-11-06"):
+            for residue in ('"gen:g1"', "'gen:g1'", "gen:g1:", "gen_g1_v1", "outputs/gen_g1", "20261110", "2026-11-06", "gen_g1_shard", "G1 MERGE",
+                            "G1 SEALED"):
                 self.assertNotIn(residue, text, f"{path.name}: {residue}")
 
     def test_the_plan_seeds_its_own_streams(self):
