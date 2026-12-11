@@ -9,7 +9,7 @@
   in any arm); the expert can re-grasp lying targets except cereal lying flat. Open questions answered by the user (1,200 episodes 480/480/240, natural
   toppling with a 25% check, flat cereal rejected, gripper-only masking, constants re-derived, no M0 tier, arm A4, G1 to be published on Hugging Face,
   and an **interactive demo as the last step**: robosuite window, policy loaded, instruction typed in the terminal). Spec approved 2026-12-07:
-  [G2 spec](docs/superpowers/specs/2026-12-07-g2-recovery-data-design.md) · [G2 plan](docs/superpowers/plans/2026-12-07-g2-recovery-data.md). Nothing of G2 is built.
+  [G2 spec](docs/superpowers/specs/2026-12-07-g2-recovery-data-design.md) · [G2 plan](docs/superpowers/plans/2026-12-07-g2-recovery-data.md). **2026-12-11: Tasks 1-3 built and reviewed, Task 4 committed unreviewed (`c36ac93`); collection not started (needs Task 4 review and the pilot gate). Next session starts from [the collection handoff](docs/HANDOFF_G2_COLLECTION_20261211.md).**
   **G1 publication (user-approved 2026-12-07):** private HF repos `VivekSai07/franka-panda-gen-g1-randomized-3000` (dataset) and `VivekSai07/xvla-franka-gen-g1-126900` (model), staged as hardlinks in `outputs/downloads_20261207/gen_g1_hf/`; published 2026-12-07 and hash-checked on the Hub, see [the publication record](docs/GEN_G1_PUBLICATION_20261207.md).
 
 
