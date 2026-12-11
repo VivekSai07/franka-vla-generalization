@@ -12,6 +12,9 @@ G2 seal will record) and cannot change after `--collect`.
 | `disturb.py` | the per-episode drivers (C3, C4, U9): `Drop`, `Move`, `Noise`, each stepped once per tick and returning an `Event` (`force_open`, `teleport`, `burst`); `move_target`, G0's move placement with the distance as a parameter. G0's disturbance constants are imported read-only from `gen_eval/disturbance.py` | either |
 | `expert.py` | `RecoveringExpert(GenExpert)`: the frozen expert's `run` loop forked with the drivers, lost-grasp detection and re-plans (C2, C5, C6, U2, U9); `infeasible_pose`, `MAX_GRASP_WIDTH_M` | robosuite |
 | `contract.py` | images, shard count, output root, disk floor, `provenance()`; the live design documents are deliberately not bound (FAILURES #52) | either |
+| `episode.py` | one attempt (`run_attempt`), its exact replay with events (`replay_signals`, `check_applied`), `distractor_contacts` | robosuite |
+| `validate.py` | admission of one attempt (`admit`), the rejection report, dataset validation, fingerprint, seal; imports no simulator | either |
+| `record.py` | the collector CLI and scheduler (`run_schedule`); executing an attempt needs the robosuite image, the scheduler and `--status` do not | either (`--gate`, `--pilot`, `--collect` exit unless MuJoCo is 3.4.0) |
 
 **Scenes (C1).** Each slot is one instruction cell and one scene drawn exactly as G1 draws it, from the **train** pools only, as a
 `gen_scene.Condition(pool="train")`: lights, table/floor/wall textures, table height (five equal strata of -7 to +12 cm), bin shift,
@@ -77,10 +80,52 @@ a refusal would drop outer-ring starts from the move data. `Noise` counts only t
 ticks and `apply(tick, command)` adds it to the arm joints only, never the gripper. A tick outside those phases ends a running burst
 early; the burst is recorded in `summary()` with the length it ran.
 
-Tests: `tests/`, admission image, from the repository mounted read-only at `/vla`, with two outputs mounted read-only:
-`outputs/props_p2_data` (the sealed P2 data: P2's provenance and M0's forbidden values) and `outputs/gen_g1_data` (G1's provenance), without
-which the contract and plan tests fail, never skip. G0's plan is rebuilt from `gen_eval.plan`, so no `outputs/gen_g0` mount is needed.
-Flags as in [docs/OPERATIONS.md](../../docs/OPERATIONS.md):
+**Attempt, admission, recorder (Task 4).** `episode.run_attempt(episode, draw, sink, render=True, driver=PLANNED)` runs one attempt with the
+slot's driver and hands every tick to `sink`. Each frame carries three columns beyond G1's, each of shape (1,): `forced_open` (bool, the
+tick's applied gripper command was forced open), `noise_burst` (bool, a noise offset was added to the applied arm command) and
+`recovery_index` (int64, the number of recoveries begun so far). `replay_signals` first checks that the applied commands are the labels
+changed only by the recorded events, then re-applies the applied commands (and a teleport at its recorded tick) and compares `qpos` and
+every object pose per tick byte for byte; any difference raises `ReplayMismatch` (reason `replay`).
+
+`validate.admit` records ten gates (G1's seven and `fired`, `recovered`, `feasible`) and the rejection reason is the first failing check
+in this order: `not_fired` (a `drop`/`move` disturbance did not fire, a `move` refused at every angle, or a `noise` episode with no burst),
+`infeasible_pose` (a re-plan found the target in a pose the open fingers cannot span), `no_loss` (a `drop` that fired and never lost the
+grasp, or a `move` with no re-plan from the teleport), `recoveries_exhausted` or `expert` (the expert failed), then G1's `distractors`,
+`frames`, `replay`, `labels`, `schema`, `signals`. An admitted attempt writes, before its dataset episode, two sidecars in the shard:
+`episodes/episode_NNNN.npz` (the physics trace, `applied_action` and `label_action`, the three flag columns, the events and parameters, the
+scene and the draw) and `signals/episode_NNNN.npz` (S0's arrays); `validate.check_recorded_files` reads both back at the merge.
+
+`record.py` runs one mode per container, `python -m experiments.gen_g2_data.record`:
+
+| mode | what |
+|---|---|
+| `--gate DIR --shard k --shards n [--kind K]` | this worker's share (`attempts[k::n]`) of the 240 gate attempts, first attempt only, unrendered; one JSONL row each in `DIR/gate_<kind or all>_<kk>.jsonl`; refuses to overwrite |
+| `--pilot DIR --shard k --slots S ...` | the named slots into a scratch shard `DIR/shard_<kk>`; a slot that exhausts its attempts is skipped instead of stopping the shard |
+| `--collect DIR --shard k [--shards N] [--resume]` | shard k of N (default 16, 75 slots each) into `DIR/shard_<kk>`: `plan.json`, `provenance.json`, `slots.json`, `journal.jsonl`, `dataset/`, `episodes/`, `signals/`, then `substitutions.json` and `done.json`; refuses an existing shard unless `--resume`, which also refuses a changed plan, provenance or slot list |
+| `--status DIR` | admissions and rejections per shard, then totals and rejections by kind, object and reason |
+
+A rejected attempt retries the same slot: attempt a uses scene r = a // 3 (r > 0 a substitute scene of the same slot, kind and stratum, with
+its own recovery parameters) and expert draw k = a % 3; a slot that fails all 12 attempts stops the shard (`SlotExhausted`). The journal
+line is written after the episode is committed, so it never claims an episode the dataset lacks. The rejection budget is **per shard**:
+`REJECTION_BUDGET` = 60 rejected attempts over a shard's 75 slots (G1's 0.8 per slot); the 61st raises `BudgetExhausted`, also on resume
+from a journal that already holds more. Every 5 admitted episodes the shard also checks the 60 GB disk floor and that `provenance()` is
+unchanged. `--gate`, `--pilot` and `--collect` exit unless MuJoCo is 3.4.0 (the robosuite image). No collection has been run yet: the
+scheduler is tested with a fake executor, the real path in `tests/test_episode.py`, and the argument parsing in `main` by no test.
+
+**Tests.** `tests/`, from the repository mounted read-only at `/vla`; flags as in [docs/OPERATIONS.md](../../docs/OPERATIONS.md). Two
+modules build the robosuite scene and run **only in the robosuite image** (`vla-robosuite:1.5.2-mj3.4.0`, MuJoCo 3.4.0): `test_episode` and
+`test_expert`. In any other image they skip with a message saying so; in the robosuite image nothing skips, and a missing mount fails.
+The others run in both images:
+
+| module | image | read-only mounts it needs (a missing one fails, never skips) |
+|---|---|---|
+| `test_episode` | robosuite | `outputs/gen_g1_data`, `outputs/props_p2_data`, `outputs/vla_inputs_signals`, `.cache/gen_textures` |
+| `test_expert` | robosuite | `outputs/gen_g1_data`, `.cache/gen_textures` |
+| `test_contract` | either | `outputs/gen_g1_data`, `outputs/props_p2_data` |
+| `test_plan` | either | `outputs/props_p2_data` (M0's forbidden set reads it) |
+| `test_disturb`, `test_record`, `test_validate`, `test_fork_hygiene` | either | none |
+
+G0's plan is rebuilt from `gen_eval.plan`, so no `outputs/gen_g0` mount is needed. Admission image (the two robosuite modules skip):
 
 ```
 docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
@@ -92,4 +137,16 @@ docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id 
   -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
 ```
 
-From a worktree, whose `outputs/` is empty, take the `outputs/` sources from the main checkout instead of `$PWD`.
+Robosuite image (all modules, about 7 minutes; `NUMBA_CACHE_DIR` as for every robosuite run, the four mounts of the table's `test_episode` row):
+
+```
+docker run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=8g \
+  -e MUJOCO_GL=osmesa -e HF_HOME=/tmp/hf -e XDG_CACHE_HOME=/tmp/cache -e HF_HUB_OFFLINE=1 -e PYTHONDONTWRITEBYTECODE=1 \
+  -e OMP_NUM_THREADS=1 -e NVIDIA_VISIBLE_DEVICES=void -e PYTHONPATH=/vla -e NUMBA_CACHE_DIR=/tmp/numba -v "$PWD:/vla:ro" \
+  -v "$PWD/outputs/props_p2_data:/vla/outputs/props_p2_data:ro" -v "$PWD/outputs/gen_g1_data:/vla/outputs/gen_g1_data:ro" \
+  -v "$PWD/outputs/vla_inputs_signals:/vla/outputs/vla_inputs_signals:ro" -v "$PWD/.cache/gen_textures:/vla/.cache/gen_textures:ro" \
+  -w /vla --entrypoint python vla-robosuite:1.5.2-mj3.4.0 \
+  -m unittest discover -s experiments/gen_g2_data/tests -t experiments/gen_g2_data/tests
+```
+
+From a worktree, whose `outputs/` and `.cache/` are empty, take those sources from the main checkout instead of `$PWD`.

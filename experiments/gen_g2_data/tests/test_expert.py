@@ -1,5 +1,5 @@
 """The recovering expert (C2, C5, C6, U2, U9); robosuite image. Needs G1's plan mounted read-only at `outputs/gen_g1_data` and the
-texture folder at `.cache/gen_textures`; fails, never skips, without."""
+texture folder at `.cache/gen_textures`; in the robosuite image it fails on a missing mount, in any other image the module skips."""
 import json
 import math
 import unittest
@@ -7,6 +7,11 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+
+from experiments.gen_g2_data.record import MUJOCO_VERSION
+
+if mujoco.__version__ != MUJOCO_VERSION:
+    raise unittest.SkipTest(f"runs only in the robosuite image (MuJoCo {MUJOCO_VERSION}); this is MuJoCo {mujoco.__version__}")
 
 from data_collection.benchmark import capture_state, restore_state, synchronize_observation
 from experiments.gen_g2_data import contract, disturb, expert as rx, plan as p

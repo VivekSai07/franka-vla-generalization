@@ -1,6 +1,6 @@
 """The G2 attempt, its exact replay with events, admission on the real path, and S0's signals; robosuite image. Needs G1's plan and
 the sealed P2 data and S0 sidecar mounted read-only (`outputs/gen_g1_data`, `outputs/props_p2_data`, `outputs/vla_inputs_signals`) and the
-texture folder at `.cache/gen_textures`; fails, never skips, without.
+texture folder at `.cache/gen_textures`; in the robosuite image it fails on a missing mount, in any other image the module skips.
 
 The slots used were measured on the real path (first attempt, unrendered): drop slot 2 (can, admitted, 720 ticks), move slot 432 (can,
 teleport at tick 15, admitted), noise slot 864 (bread, 3 bursts, admitted), move slot 435 (cereal, every angle refused: not fired) and
@@ -10,7 +10,13 @@ import gc
 import unittest
 from pathlib import Path
 
+import mujoco
 import numpy as np
+
+from experiments.gen_g2_data.record import MUJOCO_VERSION
+
+if mujoco.__version__ != MUJOCO_VERSION:
+    raise unittest.SkipTest(f"runs only in the robosuite image (MuJoCo {MUJOCO_VERSION}); this is MuJoCo {mujoco.__version__}")
 
 from experiments.gen_g2_data import disturb
 from experiments.gen_g2_data import episode as ep
@@ -71,6 +77,9 @@ class ReplayWithEventsTests(unittest.TestCase):
         self.assertEqual(np.flatnonzero(result["forced_open"]).tolist(), list(range(fire, fire + d)))
         with self.assertRaises(ep.ReplayMismatch):   # the labels are not what the physics got
             ep.replay_signals({**result, "applied": result["labels"].copy()})
+        shifted = np.roll(result["forced_open"], 1)   # the recorded column must be the event's window, not only the applied commands
+        with self.assertRaises(ep.ReplayMismatch):
+            ep.replay_signals({**result, "forced_open": shifted})
 
     def test_a_move_replayed_without_its_teleport_diverges(self):
         result, _ = self.runs["move"]
