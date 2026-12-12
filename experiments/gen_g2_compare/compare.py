@@ -70,6 +70,36 @@ def margin_layouts(drop, layouts):
     return None if drop["hi"] is None else float((stats.HELD_MAX_DROP - drop["hi"]) * layouts)
 
 
+def _arm_counts(episodes):
+    successes = sum(1 for e in episodes if e["task_success"])
+    return dict(successes=successes, rate=successes / len(episodes) if episodes else None)
+
+
+def held_out_block(new_episodes, old_episodes):
+    """DESCRIPTIVE (no p-values, no claim; E5): both arms' successes on G0's `held_out` and `trained` trials (`kind`), for nominal and for each axis,
+    and for each held-out pair (the planned `HELD_OUT_PAIRS`: milk -> blue is the one the spec's prediction names) on nominal and on the five
+    axes together. Both arms hold the same trials (`analyse` refuses otherwise); the kind of a trial is the plan's and must agree."""
+    old_by = {(e["layout_id"], e["axis"]): e for e in old_episodes}
+    rows = []
+    for e in new_episodes:
+        o = old_by[(e["layout_id"], e["axis"])]
+        if (e["kind"], e["object"], e["bin"]) != (o["kind"], o["object"], o["bin"]):
+            raise ValueError(f"trial {e['layout_id']}:{e['axis']} differs in kind, object or bin between the arms")
+        rows.append((e, o))
+
+    def cell(pairs):
+        return dict(trials=len(pairs), new=_arm_counts([n for n, _ in pairs]), control=_arm_counts([o for _, o in pairs]))
+
+    by_kind = {scope: {kind: cell([(n, o) for n, o in rows if n["axis"] == scope and n["kind"] == kind]) for kind in ("trained", "held_out")}
+               for scope in ("nominal", *AXES)}
+    pairs = {}
+    for obj, colour in sorted(g0_protocol.HELD_OUT_PAIRS):
+        mine = [(n, o) for n, o in rows if (n["object"], n["bin"]) == (obj, colour)]
+        pairs[f"{obj}->{colour}"] = dict(nominal=cell([(n, o) for n, o in mine if n["axis"] == "nominal"]),
+                                         perturbed=cell([(n, o) for n, o in mine if n["axis"] != "nominal"]))
+    return dict(by_kind=by_kind, pairs=pairs, note="descriptive: counts and rates only, no test and no claim; trials are not independent across axes")
+
+
 def recovered_of_fired(episodes, axis="disturbance"):
     """Fired and recovered counts of the disturbance trials, pooled and per level."""
     rows = [e for e in episodes if e["axis"] == axis]
@@ -83,8 +113,9 @@ def recovered_of_fired(episodes, axis="disturbance"):
 
 def seed_rule(axes):
     """G2-h, pre-registered, computed on the analysed axes: triggered when A4 beats A1 on disturbance by less than 10 points (a gain at or
-    below zero is below 10 points), or flips an axis across the held line (its held verdict differs from A1's) by fewer than 5 layouts (the
-    distance of A4's drop upper bound to the held line, in layouts)."""
+    below zero is below 10 points), or flips an axis across the held line (A4's held verdict differs from A1's) fragilely: the margin of each arm is
+    |0.10 - its own paired-drop upper bound| x the axis's paired layouts, and the flip is fragile when the SMALLER of the two margins is under 5
+    layouts (controller ruling, before any A4 trial: an A1 verdict within 5 layouts of the line is as fragile as A4's)."""
     gain = axes["disturbance"]["pooled"]["gain_over_control"]["estimate"]
     reasons, flips = [], {}
     if gain < SEED_GAIN:
@@ -93,10 +124,12 @@ def seed_rule(axes):
         pooled = entry["pooled"]
         if pooled["new_held"] is None or pooled["control_held"] is None or pooled["new_held"] == pooled["control_held"]:
             continue
-        margin = margin_layouts(pooled["new_drop"], pooled["layouts"])
-        flips[axis] = dict(new_held=pooled["new_held"], control_held=pooled["control_held"], margin_layouts=margin)
-        if abs(margin) < SEED_FLIP_LAYOUTS:
-            reasons.append(f"{axis}: held flips (A4 {pooled['new_held']}, A1 {pooled['control_held']}) by {abs(margin):.1f} layouts (< {SEED_FLIP_LAYOUTS})")
+        margins = dict(new=margin_layouts(pooled["new_drop"], pooled["layouts"]), control=margin_layouts(pooled["control_drop"], pooled["layouts"]))
+        smaller = min(abs(margins["new"]), abs(margins["control"]))
+        flips[axis] = dict(new_held=pooled["new_held"], control_held=pooled["control_held"], margin_layouts=margins, smaller_margin=smaller)
+        if smaller < SEED_FLIP_LAYOUTS:
+            reasons.append(f"{axis}: held flips (A4 {pooled['new_held']}, A1 {pooled['control_held']}) with margins A4 {abs(margins['new']):.1f}, "
+                           f"A1 {abs(margins['control']):.1f} layouts (smaller {smaller:.1f} < {SEED_FLIP_LAYOUTS})")
     return dict(triggered=bool(reasons), reasons=reasons, disturbance_gain=gain, flips=flips,
                 thresholds=dict(gain_points=SEED_GAIN * 100, flip_layouts=SEED_FLIP_LAYOUTS), rule_if_triggered=U10_RULE)
 
@@ -151,6 +184,7 @@ def analyse(new_episodes, old_episodes):
                 primary=dict(axis="disturbance", held=axes["disturbance"]["pooled"]["new_held"], beats_control=axes["disturbance"]["beats_control"],
                              criterion_met=axes["disturbance"]["criterion_met"]),
                 recovered_of_fired=dict(new=recovered_of_fired(new_episodes), control=recovered_of_fired(old_episodes)),
+                held_out=held_out_block(new_episodes, old_episodes),
                 seed_rule=seed_rule(axes))
 
 
@@ -252,6 +286,10 @@ def _drop(drop):
     return f"{drop['estimate'] * 100:+.1f} [{drop['lo'] * 100:+.1f}, {drop['hi'] * 100:+.1f}]"
 
 
+def _rate(c):
+    return "n/a" if c["rate"] is None else f"{c['rate'] * 100:.1f}%"
+
+
 def render(result):
     """The lines `compare` prints, from the result it writes."""
     lines = [f"COMPARE_{NEW_ARM}_VS_{CONTROL} {result['checkpoint']} {result['role']} criterion {result['criterion_met']} nominal "
@@ -265,7 +303,8 @@ def render(result):
         lines.append(f"AXIS {axis}: {NEW_ARM} {p['new_successes']}/{p['layouts']} vs {CONTROL} {p['control_successes']}; discordant "
                      f"{p['discordant']['new_only']}/{p['discordant']['control_only']}; p {p['mcnemar_exact_p']:.4g}; holm {entry['holm_p']:.4g}; "
                      f"gain {_drop(p['gain_over_control'])}; drop {NEW_ARM} {_drop(p['new_drop'])} held {p['new_held']}, "
-                     f"{CONTROL} {_drop(p['control_drop'])} held {p['control_held']}; beats {entry['beats_control']}")
+                     f"{CONTROL} {_drop(p['control_drop'])} held {p['control_held']}; beats {entry['beats_control']}; "
+                     f"margins (layouts to the held line, + held) {NEW_ARM} {entry['margin_layouts']['new']:+.1f}, {CONTROL} {entry['margin_layouts']['control']:+.1f}")
     for level, p in result["axes"]["disturbance"]["levels"].items():
         lines.append(f"LEVEL disturbance {level}: {NEW_ARM} {p['new_successes']}/{p['layouts']} vs {CONTROL} {p['control_successes']}; "
                      f"discordant {p['discordant']['new_only']}/{p['discordant']['control_only']}; p {p['mcnemar_exact_p']:.4g}; "
@@ -273,6 +312,15 @@ def render(result):
     n = result["nominal"]
     lines.append(f"NOMINAL: {NEW_ARM} {n['new_successes']}/{n['layouts']} vs {CONTROL} {n['control_successes']}; gain {_drop(n['gain_over_control'])}; "
                  f"p {n['mcnemar_exact_p']:.4g}; {'COST: more than 5 points below ' + CONTROL if n['cost'] else 'no cost (not more than 5 points below ' + CONTROL + ')'}")
+    held_out = result["held_out"]
+
+    def share(c):
+        return f"{NEW_ARM} {c['new']['successes']}/{c['trials']} ({_rate(c['new'])}) vs {CONTROL} {c['control']['successes']} ({_rate(c['control'])})"
+
+    for scope, kinds in held_out["by_kind"].items():
+        lines.append(f"HELD_OUT (descriptive, no test) {scope}: held-out {share(kinds['held_out'])}; trained {share(kinds['trained'])}")
+    for pair, scopes in held_out["pairs"].items():
+        lines.append(f"HELD_OUT_PAIR {pair} (descriptive): nominal {share(scopes['nominal'])}; five axes together {share(scopes['perturbed'])}")
     for arm, key in ((NEW_ARM, "new"), (CONTROL, "control")):
         r = result["recovered_of_fired"][key]
         lines.append(f"RECOVERED {arm}: {r['pooled']['recovered']}/{r['pooled']['fired']} fired ({r['pooled']['not_fired']} not fired); "
@@ -289,7 +337,7 @@ def render(result):
         lines += [SEED_TRIGGERED, *[f"  reason: {reason}" for reason in rule["reasons"]], U10_RULE]
     else:
         lines.append(f"G2-H not triggered: disturbance gain {rule['disturbance_gain'] * 100:+.1f} points (>= {SEED_GAIN * 100:.0f}) and no held flip "
-                     f"within {SEED_FLIP_LAYOUTS} layouts (flips {json.dumps(rule['flips'], sort_keys=True)})")
+                     f"with a smaller margin under {SEED_FLIP_LAYOUTS} layouts (flips {json.dumps(rule['flips'], sort_keys=True)})")
     return lines
 
 

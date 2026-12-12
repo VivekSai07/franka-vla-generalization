@@ -3,12 +3,14 @@
 # A fork of scripts/gen_g1_eval.sh (which names A1 only), itself a fork of scripts/gen_eval.sh (which names only A0/A2/A3: its tests refuse any
 # other arm and live in the frozen gen_eval package). No M0 step: G2 has no M0 tier (spec U6). Run from a DEDICATED worktree at the commit
 # that holds this script, the A4 arm and the compare package (mounted read-only into every container; never switch it), with OUT = G0's
-# campaign directory (outputs/gen_g0/g0_20261109: plan, feasibility, arms/A0, arms/A1, arms/A2), always mounted at /out and nowhere else:
+# campaign directory (outputs/gen_g0/g0_20261109: plan, feasibility, arms/A0, arms/A1, arms/A2), always mounted at /out and nowhere else, with every
+# arm directory other than A4's mounted read-only on top of it (only arms/A4 is writable):
 #
 #   WT=<worktree> OUT=<G0 campaign, writable> scripts/gen_g2_eval.sh <step> ...
 #
 #   grid                         the six candidate checkpoints, from the training run's own result.json (status complete): the updates the
-#                                trainer recorded, which it verified equal the contract's checkpoint_updates, minus update 1; `final` prints the last
+#                                trainer recorded, minus update 1; refused unless they equal the training CONTRACT's grid (checkpoint_updates, read
+#                                in a throw-away admission container); `final` prints the last. `prepare` makes the same check.
 #   prepare                      arm A4, the six candidates (robosuite image, GPU)
 #   stage <tier> <ckpt> <workers> <cores-each> [first-cpu]   one worker pool for ONE checkpoint; skipped if already complete
 #   selection                    the selection tier, the six candidates at once, one 8-core worker each
@@ -32,6 +34,7 @@ POLL_SECONDS="${POLL_SECONDS:-20}"
 DOCKER="${DOCKER:-docker}"
 read -ra DOCKER_CMD <<< "$DOCKER"
 ROB=sha256:54d861aac79c1c8ceed09734a00bbc5d8cbf566c427e47ff23089f9bb0ccf27e
+ADMISSION=sha256:08de1e09200539a26f7564bbf095fb846b8104ba07a72564b8232feb58714abc
 ARM=A4
 CONTROL=A1
 CONTROL_CHECKPOINT=126900   # A1's own final checkpoint; the comparison package pins the same number
@@ -55,6 +58,18 @@ PY
 GRID="$(grid)" || exit 2
 read -ra CANDIDATES <<< "$GRID"
 FINAL="${CANDIDATES[${#CANDIDATES[@]} - 1]}"
+
+contract_grid() {   # the grid the training CONTRACT defines (checkpoint_updates minus update 1), from a throw-away admission container: no data, no GPU
+  "${DOCKER_CMD[@]}" run --rm --runtime runc --network none --read-only --user "$(id -u):$(id -g)" --tmpfs /tmp:rw,size=1g \
+    -e HOME=/tmp -e HF_HOME=/tmp/hf -e XDG_CACHE_HOME=/tmp/cache -e HF_HUB_OFFLINE=1 -e PYTHONDONTWRITEBYTECODE=1 -e PYTHONPATH=/vla \
+    -e NVIDIA_VISIBLE_DEVICES=void -v "$WT:/vla:ro" -w /vla --entrypoint python "$ADMISSION" \
+    -c "from experiments.xvla_g2_recovery import contract as c; print(*c.checkpoint_updates(False)[1:])"
+}
+check_grid() {   # refuses unless the trainer's record and the contract name the same checkpoints
+  local want
+  want="$(contract_grid)" || { echo "cannot derive the checkpoint grid from the training contract" >&2; exit 2; }
+  [ "$want" = "$GRID" ] || { echo "the grid in $RUN/result.json ($GRID) differs from the training contract's ($want)" >&2; exit 2; }
+}
 
 ckpt_dir() { printf 'step_%06d' "$1"; }
 need_prepared() { [ -f "$OUT/arms/$ARM/prepared.json" ] || { echo "run prepare first: $OUT/arms/$ARM/prepared.json is missing" >&2; exit 2; }; }
@@ -80,6 +95,11 @@ docker_run() {  # docker_run <gpu:0|1> <name-or-""> <detach:0|1> <cpuset-or-""> 
     -v "$MAIN/outputs/vla_inputs_eval:/vla/outputs/vla_inputs_eval:ro" -v "$G1DATA:/vla/outputs/gen_g1_data:ro"
     -v "$G2DATA:/vla/outputs/gen_g2_data:ro"
     -v "$CK:/ckpt:ro" -v "$OUT:/out:rw" -w /vla --entrypoint python)
+  local other   # every other arm of the campaign is read-only inside the container: only $ARM's directory is written
+  for other in "$OUT"/arms/*/; do
+    other="$(basename "$other")"
+    if [ -d "$OUT/arms/$other" ] && [ "$other" != "$ARM" ]; then args+=(-v "$OUT/arms/$other:/out/arms/$other:ro"); fi
+  done
   if [ "$gpu" = 1 ]; then args+=(--runtime nvidia --gpus all -e CUBLAS_WORKSPACE_CONFIG=:4096:8); else args+=(--runtime runc -e NVIDIA_VISIBLE_DEVICES=void); fi
   [ -n "$name" ] && args+=(--name "$name")
   [ -n "$cpuset" ] && args+=(--cpuset-cpus "$cpuset")
@@ -125,9 +145,10 @@ stage() {  # one pinned worker pool for ONE checkpoint, polled with docker ps, c
 
 cmd="${1:?command}"; shift
 case "$cmd" in
-  grid)  echo "${CANDIDATES[*]}" ;;
+  grid)  check_grid; echo "${CANDIDATES[*]}" ;;
   final) echo "$FINAL" ;;
   prepare)
+    check_grid
     list=""
     for c in "${CANDIDATES[@]}"; do
       [ -f "$CK/$(ckpt_dir "$c")/checkpoint_result.json" ] || { echo "missing checkpoint $CK/$(ckpt_dir "$c")" >&2; exit 2; }

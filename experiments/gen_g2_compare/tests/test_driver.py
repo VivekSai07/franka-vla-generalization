@@ -20,6 +20,11 @@ state="$FAKE_STATE"; mkdir -p "$state/running"
 echo "$*" >> "$state/calls.log"
 case "$1" in
   run)
+    case " $* " in
+      *checkpoint_updates*)
+        [ -n "${FAKE_CONTRACT_FAILS:-}" ] && exit 3
+        echo "${FAKE_CONTRACT_GRID:-75716 113574 132503 151432 170361 189290}"; exit 0 ;;
+    esac
     name=""; detach=0; prev=""
     for a in "$@"; do [ "$prev" = "--name" ] && name="$a"; [ "$a" = "-d" ] && detach=1; prev="$a"; done
     if [ "$detach" = 1 ]; then : > "$state/running/$name"; echo "fakeid-$name"; exit 0; fi
@@ -87,11 +92,12 @@ class Driver(unittest.TestCase):
 
     def run_step(self, *args, check=True, dry=True, fake=False, wt=None, **env):
         e = {**os.environ, "WT": str(wt or self.wt), "OUT": str(self.out), "MAIN": str(self.main),
-             "BUNDLE": str(self.main / "bundle"), "TEXTURES": str(self.main / ".cache/gen_textures"), "POLL_SECONDS": "0", **env}
+             "BUNDLE": str(self.main / "bundle"), "TEXTURES": str(self.main / ".cache/gen_textures"), "POLL_SECONDS": "0",
+             "DOCKER": f"bash {self.bin / 'docker'}", "FAKE_STATE": str(self.state), **env}
         if dry:
             e["GEN_NO_RUN"] = "1"
         if fake:
-            e.update(DOCKER=f"bash {self.bin / 'docker'}", FAKE_STATE=str(self.state), GEN_NO_RUN="0")
+            e["GEN_NO_RUN"] = "0"
         result = subprocess.run(["bash", str(SCRIPT), *args], env=e, capture_output=True, text=True, timeout=120)
         if check:
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -114,14 +120,41 @@ class Driver(unittest.TestCase):
 
 
 class Grid(Driver):
+    def test_the_grid_is_checked_against_the_training_contract_in_an_admission_container(self):
+        self.run_step("grid")
+        (call,) = [c for c in self.calls() if "checkpoint_updates" in c]
+        self.assertIn("run --rm --runtime runc --network none --read-only", call)
+        self.assertIn(f"-v {self.wt}:/vla:ro", call)
+        self.assertIn("sha256:08de1e09200539a26f7564bbf095fb846b8104ba07a72564b8232feb58714abc", call)
+        self.assertIn("experiments.xvla_g2_recovery import contract", call)
+        self.assertNotIn("nvidia", call)
+        self.assertNotIn("/out", call)
+
+    def test_a_record_that_differs_from_the_contract_is_refused_by_grid_and_prepare(self):
+        for env in (dict(FAKE_CONTRACT_GRID="75716 113574 132503 151432 170361 189300"), dict(FAKE_CONTRACT_GRID="75716 113574 132503 151432 170361"),
+                    dict(FAKE_CONTRACT_GRID="113574 75716 132503 151432 170361 189290")):
+            for step in ("grid", "prepare"):
+                with self.subTest(step=step, contract=env["FAKE_CONTRACT_GRID"]):
+                    result = self.run_step(step, check=False, **env)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("differs from the training contract's", result.stderr)
+                    self.assertEqual(result.stdout.strip(), "")
+
+    def test_a_contract_that_cannot_be_read_refuses(self):
+        result = self.run_step("prepare", check=False, FAKE_CONTRACT_FAILS="1")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("cannot derive the checkpoint grid from the training contract", result.stderr)
+        self.assertEqual(commands(result.stdout), [])
+
     def test_the_grid_is_the_checkpoints_the_trainer_recorded_after_update_one(self):
         self.assertEqual(self.run_step("grid").stdout.split(), [str(c) for c in GRID])
         self.assertEqual(self.run_step("final").stdout.strip(), str(GRID[-1]))
 
     def test_it_follows_the_record_and_never_a_number_typed_in_the_script(self):
         self.record(training_record(updates=(1, 10, 20, 30, 40, 50, 60)))
-        self.assertEqual(self.run_step("grid").stdout.split(), ["10", "20", "30", "40", "50", "60"])
-        out = self.run_step("prepare").stdout
+        env = dict(FAKE_CONTRACT_GRID="10 20 30 40 50 60")
+        self.assertEqual(self.run_step("grid", **env).stdout.split(), ["10", "20", "30", "40", "50", "60"])
+        out = self.run_step("prepare", **env).stdout
         for c in (10, 60):
             self.assertIn(f"{c}=/ckpt/step_{c:06d}", out)
         self.assertNotIn(str(GRID[-1]), out)
@@ -168,11 +201,20 @@ class Dry(Driver):
         self.assertIn("missing checkpoint", result.stderr)
         self.assertEqual(commands(result.stdout), [])
 
+    def other_arms(self, *names):
+        for name in names:
+            (self.out / "arms" / name).mkdir(parents=True, exist_ok=True)
+
+    def nested(self, *names):
+        return [f"{self.out}/arms/{n}:/out/arms/{n}:ro" for n in names]
+
     def test_the_campaign_is_mounted_once_at_out_and_no_command_names_m0_or_g0(self):
-        """FAILURES #74: a wrapper once mounted G0's campaign as M0's. Every command of every step mounts OUT at /out:rw and nothing else of it."""
+        """FAILURES #74: a wrapper once mounted G0's campaign as M0's. Every command of every step mounts OUT at /out:rw, with the other arms'
+        directories read-only on top of it, and nothing else of it."""
         self.prepared()
         self.decided()
         self.control()
+        self.other_arms("A0", "A2")
         outputs = [self.run_step("prepare").stdout, self.run_step("stage", "benchmark", str(GRID[4]), "6", "7").stdout,
                    self.run_step("selection").stdout, self.run_step("compare", str(GRID[4])).stdout]
         seen = 0
@@ -180,15 +222,29 @@ class Dry(Driver):
             for command in commands(out):
                 seen += 1
                 specs = mounts(command)
-                self.assertEqual([s for s in specs if str(self.out) in s], [f"{self.out}:/out:rw"], command)
+                expected = [f"{self.out}:/out:rw", *self.nested("A0", "A1", "A2")]
+                self.assertEqual([s for s in specs if str(self.out) in s], expected, command)
+                self.assertEqual([s for s in specs if s.split(":")[1].startswith("/out")], expected)
                 self.assertEqual([s for s in specs if s.split(":")[1] == "/out"], [f"{self.out}:/out:rw"])
                 for spec in specs:
                     self.assertNotIn("m0_", spec)
                     self.assertNotIn(":/g0", spec)
+                    if spec.split(":")[1].startswith("/out/arms/"):
+                        self.assertTrue(spec.endswith(":ro"), spec)
+                self.assertNotIn("/out/arms/A4", command)
                 self.assertNotIn("M0C", command)
         self.assertEqual(seen, 1 + 6 + 6 + 2)
         for forbidden in ("M0C", "m0_20261030", "m0prepare", "m0compare", "m0comparison", ":/g0"):
             self.assertNotIn(forbidden, SCRIPT.read_text())
+
+    def test_only_the_arm_directories_that_exist_are_nested_and_a4s_is_never_read_only(self):
+        self.prepared()
+        self.other_arms("A1")
+        (spec,) = [mounts(c) for c in commands(self.run_step("prepare").stdout)]
+        self.assertEqual([s for s in spec if s.split(":")[1].startswith("/out")], [f"{self.out}:/out:rw", *self.nested("A1")])
+        (self.out / "arms/A1").rmdir()
+        (spec,) = [mounts(c) for c in commands(self.run_step("prepare").stdout)]
+        self.assertEqual([s for s in spec if s.split(":")[1].startswith("/out")], [f"{self.out}:/out:rw"])
 
     def test_a_stage_is_one_pool_of_six_workers_on_seven_cores_each(self):
         self.prepared()

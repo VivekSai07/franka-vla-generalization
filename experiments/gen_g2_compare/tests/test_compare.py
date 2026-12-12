@@ -25,15 +25,16 @@ def stage(n, success, nominal=None, levels=("a", "b"), fired=None):
     fired = fired or (lambda i: True)
     out = []
     for i in range(n):
-        obj = "milk" if i % 2 else "bread"
-        out.append(dict(layout_id=f"L{i}", axis="nominal", level="nominal", object=obj, task_success=nominal(i), disturbance_fired=False,
-                        recovered=False, ordinal=1 + i * 6))
+        obj, colour = "milk" if i % 2 else "bread", ("blue", "orange")[(i // 2) % 2]
+        kind = "held_out" if (obj, colour) in c.g0_protocol.HELD_OUT_PAIRS else "trained"      # milk->blue (i % 4 == 1), bread->orange (i % 4 == 2)
+        out.append(dict(layout_id=f"L{i}", axis="nominal", level="nominal", object=obj, bin=colour, kind=kind, task_success=nominal(i),
+                        disturbance_fired=False, recovered=False, ordinal=1 + i * 6))
         for k, axis in enumerate(AXES):
             level = ("drop", "move")[i % 2] if axis == "disturbance" else levels[i % len(levels)]
             ok = success(axis, i)
             is_fired = fired(i) if axis == "disturbance" else False
-            out.append(dict(layout_id=f"L{i}", axis=axis, level=level, object=obj, task_success=ok, disturbance_fired=is_fired,
-                            recovered=bool(ok and is_fired), ordinal=2 + i * 6 + k))
+            out.append(dict(layout_id=f"L{i}", axis=axis, level=level, object=obj, bin=colour, kind=kind, task_success=ok,
+                            disturbance_fired=is_fired, recovered=bool(ok and is_fired), ordinal=2 + i * 6 + k))
     return out
 
 
@@ -173,14 +174,14 @@ class RecoveredOfFired(unittest.TestCase):
         self.assertEqual(both["new"], both["control"])
 
 
-def axes_with(gain, new_held, control_held, hi, layouts=140, axis="spatial"):
-    """The structure `seed_rule` reads: disturbance's gain, and one other axis's held verdicts and bound."""
-    def entry(held_new, held_control, hi_new, gain_value):
+def axes_with(gain, new_held, control_held, hi, layouts=140, axis="spatial", control_hi=0.02):
+    """The structure `seed_rule` reads: disturbance's gain, and one other axis's held verdicts and both arms' drop upper bounds."""
+    def entry(held_new, held_control, hi_new, gain_value, hi_control=0.02):
         return dict(pooled=dict(gain_over_control=dict(estimate=gain_value), new_held=held_new, control_held=held_control,
-                                new_drop=dict(hi=hi_new), layouts=layouts))
+                                new_drop=dict(hi=hi_new), control_drop=dict(hi=hi_control), layouts=layouts))
     out = {a: entry(True, True, 0.02, 0.0) for a in AXES}
     out["disturbance"] = entry(True, True, 0.02, gain)
-    out[axis] = entry(new_held, control_held, hi, 0.0)
+    out[axis] = entry(new_held, control_held, hi, 0.0, control_hi)
     return out
 
 
@@ -202,11 +203,27 @@ class SeedRule(unittest.TestCase):
         # 140 layouts: 4 layouts = 0.04 / 1.4 = 2.857 points
         near_held = c.seed_rule(axes_with(0.2, True, False, 0.10 - 4 / 140))        # A4 holds by 4 layouts, A1 does not
         self.assertTrue(near_held["triggered"])
-        self.assertAlmostEqual(near_held["flips"]["spatial"]["margin_layouts"], 4.0)
+        self.assertAlmostEqual(near_held["flips"]["spatial"]["margin_layouts"]["new"], 4.0)
+        self.assertAlmostEqual(near_held["flips"]["spatial"]["smaller_margin"], 4.0)
         near_not_held = c.seed_rule(axes_with(0.2, False, True, 0.10 + 4 / 140))    # A4 misses by 4 layouts, A1 holds
         self.assertTrue(near_not_held["triggered"])
         self.assertFalse(c.seed_rule(axes_with(0.2, True, False, 0.10 - 6 / 140))["triggered"])
         self.assertFalse(c.seed_rule(axes_with(0.2, False, True, 0.10 + 6 / 140))["triggered"])
+
+    def test_the_flip_is_fragile_when_only_a1s_margin_is_under_five_layouts(self):
+        """Ruling: the margin is measured on BOTH arms; the smaller one decides. A4 clear of the line by 8 layouts, A1 within 4 of it."""
+        only_a1 = c.seed_rule(axes_with(0.2, True, False, 0.10 - 8 / 140, control_hi=0.10 + 4 / 140))
+        self.assertTrue(only_a1["triggered"])
+        margins = only_a1["flips"]["spatial"]
+        self.assertAlmostEqual(margins["margin_layouts"]["new"], 8.0)
+        self.assertAlmostEqual(margins["margin_layouts"]["control"], -4.0)
+        self.assertAlmostEqual(margins["smaller_margin"], 4.0)
+        self.assertIn("A1 4.0", only_a1["reasons"][0])
+        only_a4 = c.seed_rule(axes_with(0.2, False, True, 0.10 + 4 / 140, control_hi=0.10 - 8 / 140))
+        self.assertTrue(only_a4["triggered"])
+        clear = c.seed_rule(axes_with(0.2, True, False, 0.10 - 8 / 140, control_hi=0.10 + 6 / 140))
+        self.assertFalse(clear["triggered"])
+        self.assertAlmostEqual(clear["flips"]["spatial"]["smaller_margin"], 6.0)
 
     def test_the_same_verdict_in_both_arms_is_not_a_flip_however_close(self):
         r = c.seed_rule(axes_with(0.2, True, True, 0.10 - 1 / 140))
@@ -255,6 +272,54 @@ class U10(unittest.TestCase):
             c.u10_rule(dict(only=c.analyse(stage(10, lambda a, i: True), stage(10, lambda a, i: True))))
 
 
+class HeldOut(unittest.TestCase):
+    """E5, descriptive: the held-out and trained trials of G0, per arm, for nominal and each axis, and the held-out pairs."""
+
+    def block(self):
+        new = stage(8, lambda a, i: True, nominal=lambda i: i != 1)                 # i = 1 is milk -> blue (held out): A4 fails its nominal trial
+        old = stage(8, lambda a, i: a != "lighting" or i % 4 != 2)                  # i = 2, 6 are bread -> orange (held out): A1 fails lighting
+        return c.analyse(new, old)["held_out"], new, old
+
+    def test_counts_per_kind_per_arm_and_scope(self):
+        b, _, _ = self.block()
+        nominal, lighting = b["by_kind"]["nominal"], b["by_kind"]["lighting"]
+        self.assertEqual((nominal["held_out"]["trials"], nominal["held_out"]["new"]["successes"], nominal["held_out"]["control"]["successes"]), (4, 3, 4))
+        self.assertEqual((nominal["trained"]["trials"], nominal["trained"]["new"]["successes"], nominal["trained"]["control"]["successes"]), (4, 4, 4))
+        self.assertEqual((lighting["held_out"]["new"]["successes"], lighting["held_out"]["control"]["successes"]), (4, 2))
+        self.assertEqual((lighting["trained"]["new"]["successes"], lighting["trained"]["control"]["successes"]), (4, 4))
+        self.assertAlmostEqual(nominal["held_out"]["new"]["rate"], 0.75)
+        self.assertEqual(sorted(b["by_kind"]), sorted(["nominal", *AXES]))
+
+    def test_the_held_out_pairs_are_the_plans_and_milk_to_blue_is_one(self):
+        b, _, _ = self.block()
+        self.assertEqual(sorted(b["pairs"]), ["bread->orange", "milk->blue"])
+        milk = b["pairs"]["milk->blue"]
+        self.assertEqual((milk["nominal"]["trials"], milk["nominal"]["new"]["successes"], milk["nominal"]["control"]["successes"]), (2, 1, 2))
+        self.assertEqual((milk["perturbed"]["trials"], milk["perturbed"]["new"]["successes"], milk["perturbed"]["control"]["successes"]), (10, 10, 10))
+        bread = b["pairs"]["bread->orange"]
+        self.assertEqual((bread["perturbed"]["new"]["successes"], bread["perturbed"]["control"]["successes"]), (10, 8))
+
+    def test_it_is_descriptive_no_p_value_and_no_claim(self):
+        b, _, _ = self.block()
+        self.assertIn("no test and no claim", b["note"])
+        text = json.dumps(b)
+        for forbidden in ("mcnemar", "p_value", "holm", "beats", "criterion"):
+            self.assertNotIn(forbidden, text)
+
+    def test_a_trial_that_differs_in_kind_between_the_arms_is_refused(self):
+        new, old = stage(8, lambda a, i: True), stage(8, lambda a, i: True)
+        old[0] = dict(old[0], kind="held_out")
+        with self.assertRaises(ValueError):
+            c.held_out_block(new, old)
+
+    def test_a_dropped_trial_is_not_counted(self):
+        new = [e for e in stage(8, lambda a, i: True) if not (e["layout_id"] == "L1" and e["axis"] == "nominal")]
+        b = c.analyse(new, list(new))["held_out"]
+        self.assertEqual(b["by_kind"]["nominal"]["held_out"]["trials"], 3)
+        self.assertEqual(b["pairs"]["milk->blue"]["nominal"]["trials"], 1)
+        self.assertEqual(b["by_kind"]["lighting"]["held_out"]["trials"], 4)
+
+
 class Render(unittest.TestCase):
     def result(self, new, old):
         analysis = c.analyse(new, old)
@@ -276,9 +341,20 @@ class Render(unittest.TestCase):
         for axis in AXES:
             self.assertIn(f"AXIS {axis}:", text)
         for needle in ("COMPARE_A4_VS_A1 189290 primary", "PRIMARY (G2-g) disturbance", "LEVEL disturbance drop", "LEVEL disturbance move", "NOMINAL:",
-                       "RECOVERED A4:", "RECOVERED A1:", "DIAGNOSIS A4:", "DIAGNOSIS A1:", "FLAT_CEREAL A4:", "not rescored"):
+                       "RECOVERED A4:", "RECOVERED A1:", "DIAGNOSIS A4:", "DIAGNOSIS A1:", "FLAT_CEREAL A4:", "not rescored",
+                       "HELD_OUT (descriptive, no test) nominal:", "HELD_OUT_PAIR milk->blue (descriptive)", "HELD_OUT_PAIR bread->orange (descriptive)"):
             self.assertIn(needle, text)
+        self.assertEqual(text.count("margins (layouts to the held line, + held) A4"), 5)
         self.assertIn("no cost", text)
+
+    def test_it_prints_both_margins_and_the_held_out_numbers(self):
+        new = stage(8, lambda a, i: True, nominal=lambda i: i != 1)
+        old = stage(8, lambda a, i: a != "lighting" or i % 4 != 2)
+        text = "\n".join(c.render(self.result(new, old)))
+        self.assertIn("HELD_OUT (descriptive, no test) nominal: held-out A4 3/4 (75.0%) vs A1 4 (100.0%); trained A4 4/4 (100.0%) vs A1 4 (100.0%)", text)
+        self.assertIn("HELD_OUT (descriptive, no test) lighting: held-out A4 4/4 (100.0%) vs A1 2 (50.0%)", text)
+        self.assertIn("HELD_OUT_PAIR milk->blue (descriptive): nominal A4 1/2 (50.0%) vs A1 2 (100.0%); five axes together A4 10/10 (100.0%) vs A1 10 (100.0%)", text)
+        self.assertIn("HELD_OUT_PAIR bread->orange (descriptive): nominal A4 2/2 (100.0%) vs A1 2 (100.0%); five axes together A4 10/10 (100.0%) vs A1 8 (80.0%)", text)
 
     def test_the_cost_is_stated(self):
         text = "\n".join(c.render(self.result(stage(100, lambda a, i: True, nominal=lambda i: i < 80), stage(100, lambda a, i: True))))
@@ -509,6 +585,22 @@ class FromG0sStoredTrials(unittest.TestCase):
         self.assertEqual((r["pooled"]["fired"], r["pooled"]["recovered"]), (133, 103))
         self.assertEqual((r["levels"]["drop"]["recovered"], r["levels"]["move"]["recovered"]), (51, 52))
         self.assertIn("seed_rule", self.analysis)
+
+    def test_the_held_out_block_counts_what_a_plain_count_of_the_stored_trials_gives(self):
+        """Counted here from the raw episodes by (kind, object, bin), independently of `held_out_block`: A1 as the new arm, A2 as the control."""
+        b = self.analysis["held_out"]
+        for scope in ("nominal", *AXES):
+            for kind in ("trained", "held_out"):
+                a1 = [e for e in self.a1["episodes"] if e["axis"] == scope and e["kind"] == kind]
+                a2 = [e for e in self.a2["episodes"] if e["axis"] == scope and e["kind"] == kind]
+                cell = b["by_kind"][scope][kind]
+                self.assertEqual((cell["trials"], cell["new"]["successes"]), (len(a1), sum(e["task_success"] for e in a1)), (scope, kind))
+                self.assertEqual(cell["control"]["successes"], sum(e["task_success"] for e in a2), (scope, kind))
+        self.assertEqual(sum(b["by_kind"][s]["held_out"]["trials"] for s in b["by_kind"]), 144)
+        milk = [e for e in self.a1["episodes"] if e["axis"] == "nominal" and (e["object"], e["bin"]) == ("milk", "blue")]
+        self.assertEqual(b["pairs"]["milk->blue"]["nominal"]["trials"], len(milk))
+        self.assertEqual(b["pairs"]["milk->blue"]["nominal"]["new"]["successes"], sum(e["task_success"] for e in milk))
+        self.assertEqual({k for k, v in b["pairs"].items()}, {"milk->blue", "bread->orange"})
 
     def test_the_diagnosis_wrapper_reproduces_the_reports_counts_for_a1(self):
         rows = c.trial_rows(G0_ROOT, "A1", 126900, self.a1["episodes"])

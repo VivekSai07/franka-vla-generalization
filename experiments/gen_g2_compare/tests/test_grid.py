@@ -39,6 +39,18 @@ class GridMatchesTheContract(test_driver.Driver):
             self.assertIn(f"{update}=/ckpt/{contract.checkpoint_directory(update)}", out)
         self.assertNotIn(contract.checkpoint_directory(1), out)
 
+    def test_the_snippet_the_driver_runs_in_the_container_prints_the_contracts_grid(self):
+        """The `python -c` the driver's `contract_grid` runs, executed here: it must print exactly the grid the typed copies and the record carry."""
+        import contextlib
+        import io
+        match = re.search(r'-c "(from experiments\.xvla_g2_recovery import contract as c; [^"]+)"', SCRIPT.read_text())
+        self.assertIsNotNone(match)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            exec(match.group(1), {})
+        self.assertEqual(out.getvalue().split(), [str(u) for u in contract.checkpoint_updates(False)[1:]])
+        self.assertEqual(out.getvalue().split(), [str(u) for u in test_driver.GRID])
+
     def test_the_driver_reads_the_run_the_contract_writes_to(self):
         self.assertEqual(contract.OUTPUT.relative_to(contract.ROOT).as_posix(), "outputs/train/xvla_g2_recovery_v1")
         self.assertIn('RUN="${RUN:-$MAIN/outputs/train/xvla_g2_recovery_v1}"', SCRIPT.read_text())
