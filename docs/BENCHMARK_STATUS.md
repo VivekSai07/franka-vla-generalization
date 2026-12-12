@@ -1,5 +1,13 @@
 # Franka benchmark: start here
 
+## G2 collected and sealed, training launched - 2026-12-12
+
+1,200 recovery episodes (480 `drop`, 480 `move`, 240 noise; 658,764 frames) merged, verified (2,400 videos) and sealed, fingerprint `eec00305…` ([report](GEN_G2_COLLECTION_20261212.md)).
+54 of 480 `drop` episodes end with a toppled target (bottle 28, milk 24, can 2; flat cereal is rejected as infeasible); 102 of 480 `move` episodes fire at tick 0.
+Training package `xvla_g2_recovery` (S = 1,703,576 complete starts, N = 189,290 updates, U5 constants `84e83b11…`, masked forced-open and noise-burst targets), five gates passed
+(admission, preflight, resume-proof, equivalence, G1-equality); training started 19:36 at 0.58 s/update (about 30 h). The masked path also zeroes a removed label in the model input,
+because X-VLA feeds the noised label to the transformer; verified on the real model under the runner's deterministic settings. The sealed videos are AV1; H.264 previews are in `outputs/gen_g2_data/g2_20261211_preview/`.
+
 ## G2 pilot gate failed three bars, accepted by the user, collection launched - 2026-12-11
 
 The recovering expert's pilot ([report](GEN_G2_GATE_20261211.md)): `drop` 84/90 feasible (bar 95%), `move` 93/96, noise 47/48; per object all at or above 90%;
