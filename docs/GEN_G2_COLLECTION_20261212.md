@@ -9,7 +9,7 @@ Package `experiments/gen_g2_data/` (collected at the content of `4f73d50`, run f
 (mean 549 frames; `drop` 667, `move` 479, noise 452), 480 `drop` + 480 `move` + 240 noise; 1,080 train / 120 validation (per kind 90/10). 1,578 attempts,
 378 rejected (24%), 63 slots admitted on a substituted scene. 61.0 h of serial attempt time (the sum of attempt wall times).
 Merge: `G2 MERGE VERIFIED episodes=1200 frames=658764 shards=16 videos_verified=2400`, validation, seal. Root `outputs/gen_g2_data/g2_20261211` (16 GB),
-**seal fingerprint `eec00305fe8d501b819a65d6ad1d4b9f5389a991d61d7362dd716b1909b14645`**. The 16 shard folders (`g2_20261211_shards`, 16 GB) were **not** deleted.
+**seal fingerprint `eec00305fe8d501b819a65d6ad1d4b9f5389a991d61d7362dd716b1909b14645`**. The 16 shard folders were kept at first; see the update at the end.
 
 ## Rejections (rejections.json)
 
@@ -50,3 +50,10 @@ Per kind: `drop` 259 of 739 attempts (35%), `move` 111 of 591 (19%), noise 8 of 
 The sealed dataset's videos are **AV1** (LeRobot's default encoder; yuv420p, 512 x 512, 30 fps). Many players cannot decode AV1, which is why they do not open.
 The files were left untouched (training and the seal read them). A viewing copy, both cameras side by side in H.264, 1,200 files, 1.1 GB, named
 `<kind>/ep<NNNN>_<kind>_<object>_to_<bin>_<split>.mp4`, is at `outputs/gen_g2_data/g2_20261211_preview/` (not sealed, regenerable from the sealed videos).
+
+## Update, 2026-12-12 evening
+
+At the user's instruction the dataset was published to the Hub as the private repository
+[`VivekSai07/franka-panda-gen-g2-recovery-1200`](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g2-recovery-1200) (7,212 files, every file's LFS sha256 or git blob sha1 verified
+against the sealed originals; the H.264 previews are in it under `preview_h264/`). The local preview folder, the upload staging and the 16 shard folders (16 GB; verified against the merge) were then deleted;
+the sealed root `outputs/gen_g2_data/g2_20261211` (6,012 files) is the one local copy, and the Hub copy is the archive.

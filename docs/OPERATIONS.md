@@ -410,6 +410,15 @@ old pre-props run records `outputs/train/xvla_franka_stacking_*` and `xvla_props
 
 **Reclaimed 2026-12-03, second step (G1 bundle verified on Windows; free 163 to 227 GiB):** G1's intermediate checkpoints 1, 50,760, 76,140, 88,830 and 114,210 and the staged bundle `outputs/downloads_20261119/gen_g1/` (17.7 GB counted: they were hardlinked in both places). `xvla_g1_rand_v1` keeps 126,900 and 101,520 (re-hashed); the sealed G1 dataset is untouched. The only full G1 archive is now the Windows copy (every weight, the dataset root, both evaluation campaigns, a source snapshot at `10c02b5`); its `verify_bundle.py` passed there with the expected hashes. Note the Windows folder is nested one level (`gen_g1\gen_g1`).
 
+**Reclaimed 2026-12-12 (G2 running; free 77 to 107 GB), at the user's instruction, each target hash-checked against the Hub first (LFS sha256 or git blob sha1 for every file):**
+G2's 16 collection shards (`g2_20261211_shards`, 16 GB; the merge had verified every episode and video against them), the H.264 preview folder and the upload staging
+(the dataset is on the Hub with the previews under `preview_h264/`), and the weights of **A0** (props P2 steps 101,520 and 126,900, on the Hub as `xvla-franka-props-p2-101520`), **A2**
+(step 88,830) and **A3** (step 101,520), the last two pushed first to the new private repos `xvla-franka-vla-inputs-m2-force-88830` and `xvla-franka-vla-inputs-m3-box-101520` (see
+[HUGGING_FACE_ARTIFACTS.md](HUGGING_FACE_ARTIFACTS.md)). Consequence: any re-evaluation of A0, A2 or A3 needs the weights downloaded from the Hub into their old paths first (the result files and
+checkpoint records stayed; G0's and G1's comparisons read stored results). Kept on purpose: A1's two checkpoints (the extrapolation tier needs them), G1's and G2's sealed datasets (training), the
+base bundle, and the G2 gate directories `xvla_g2_recovery_v1_preflight` and `_resumeproof` (23 GB each, re-audited by `train()`; reduce them after training as for G1). Docker's 214 GB of images and
+84 GB of build cache belong to many users of this machine and were not touched; `~/.cache/huggingface` (17 GB) was not touched.
+
 **Disk.** As of 2026-12-03: 879 GB total, **227 GB free (73% full)** (163 GB before the second step) after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
 the user cleared it (2.8 MB on 2026-11-18). It has refilled this way before (2026-10-22, 2026-11-08): re-measure `df -h /` and `ls -la /var/log/syslog*` before every long run.
 (Older figures, kept for history:) As of 2026-10-17: 879 GB total, **248 GB free (71% full)** after the reclaim below (it was 59 GB, 94%; 203 GB before the

@@ -13,6 +13,9 @@ Current artifact map, checked against the authenticated Hub API on **2026-10-17*
 | Props P1 instruction sorting | [540 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-props-p1-540) | [X-VLA step 126,900](https://huggingface.co/VivekSai07/xvla-franka-props-p1-126900) |
 | Props P2 instruction sorting + distractors | [540 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-props-p2-540) | [X-VLA step 101,520](https://huggingface.co/VivekSai07/xvla-franka-props-p2-101520) |
 | G1 domain-randomized (A1) | [3,000 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g1-randomized-3000) (private, 2026-12-07) | [X-VLA step 126,900](https://huggingface.co/VivekSai07/xvla-franka-gen-g1-126900) (private; 101,520 under `checkpoints/`); record: [GEN_G1_PUBLICATION_20261207.md](GEN_G1_PUBLICATION_20261207.md) |
+| G2 recovery (A4 trains on it plus G1) | [1,200 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g2-recovery-1200) (private, 2026-12-12; seal `eec00305…`; AV1 videos plus H.264 previews under `preview_h264/`) | training: `xvla-franka-gen-g2-...` after the run |
+| A2 (M2, force/torque in the state) | – | [X-VLA step 88,830](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m2-force-88830) (private archive, 2026-12-12) |
+| A3 (M3, force/torque plus target box) | – | [X-VLA step 101,520](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m3-box-101520) (private archive, 2026-12-12) |
 
 All eight programme dataset repositories contain `meta/info.json` and a `v3.0` branch. The local-varied X-VLA model, broad-workspace SmolVLA model, and original 5,000-update broad-workspace X-VLA model are **not present in the account inventory**. Their measured results remain in [RESULTS.md](RESULTS.md), but the 16,700-update model must not be used as a download link for the 5,000-update result.
 
