@@ -85,12 +85,12 @@ On the Hugging Face account `VivekSai07`. Exact revisions, access, historical re
 | B3 robosuite cubes | [560 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-cube-stacking-b3-robosuite-560) | [X-VLA step 124,800](https://huggingface.co/VivekSai07/xvla-franka-b3-robosuite-124800) | public |
 | Props P1 instruction sorting | [540 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-props-p1-540) | [X-VLA step 126,900](https://huggingface.co/VivekSai07/xvla-franka-props-p1-126900) | public |
 | Props P2 instruction sorting + distractors (also arm A0) | [540 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-props-p2-540) | [X-VLA step 101,520](https://huggingface.co/VivekSai07/xvla-franka-props-p2-101520) | private |
-| VLA inputs: force/torque state (arm A2) | (P2's) | [X-VLA step 88,830](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m2-force-88830) | private |
-| VLA inputs: force/torque + target box (arm A3) | (P2's) | [X-VLA step 101,520](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m3-box-101520) | private |
-| **G1 domain-randomized (arm A1)** | [3,000 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g1-randomized-3000) | [X-VLA step 126,900](https://huggingface.co/VivekSai07/xvla-franka-gen-g1-126900) (+ 101,520) | private |
-| **G2 recovery (arm A4, trained on G1 + G2)** | [1,200 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g2-recovery-1200) (AV1 videos plus H.264 previews) | [X-VLA step 189,290](https://huggingface.co/VivekSai07/xvla-franka-gen-g2-189290) (+ 151,432) | private |
+| VLA inputs: force/torque state (arm A2) | (P2's) | [X-VLA step 88,830](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m2-force-88830) | public |
+| VLA inputs: force/torque + target box (arm A3) | (P2's) | [X-VLA step 101,520](https://huggingface.co/VivekSai07/xvla-franka-vla-inputs-m3-box-101520) | public |
+| **G1 domain-randomized (arm A1)** | [3,000 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g1-randomized-3000) | [X-VLA step 126,900](https://huggingface.co/VivekSai07/xvla-franka-gen-g1-126900) (+ 101,520) | public |
+| **G2 recovery (arm A4, trained on G1 + G2)** | [1,200 episodes](https://huggingface.co/datasets/VivekSai07/franka-panda-gen-g2-recovery-1200) (AV1 videos plus H.264 previews) | [X-VLA step 189,290](https://huggingface.co/VivekSai07/xvla-franka-gen-g2-189290) (+ 151,432) | public |
 
-The G1 and G2 model repositories also hold the force constants, the training record, every evaluation trial on G0's benchmark, the base bundle and a code snapshot. Making a private repository public is a separate decision.
+The G1 and G2 model repositories also hold the force constants, the training record, every evaluation trial on G0's benchmark, the base bundle and a code snapshot. The two private repositories left are Props P2's dataset and model (the user's choice since 2026-10-17); the G-series and VLA-input repositories were made public on 2026-12-14 because the private quota (about 100 GB) was full.
 Not published: the P3 data (deleted), the box detector behind A5, and the X-VLA local-varied and SmolVLA broad-workspace models.
 
 ---

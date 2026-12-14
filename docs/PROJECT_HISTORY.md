@@ -9,7 +9,7 @@ The detailed result sections of the main [README](../README.md), newest first, m
 G1 left both disturbance levels failing (drop +15.7 points against its nominal). G2 added 1,200 scripted recovery episodes (re-grasp after a drop, re-approach after a move, DART noise) to G1's 3,000, with the forced-open and noise targets masked,
 at the same exposure. On G0's benchmark (142 layouts, paired): **disturbance 105/140 against A1's 104 (+0.7 points, 95% CI [-7.9, +8.6], Holm p = 1.0); toppled targets recovered 0/12 (A1 0/12); nominal 128/142 each;** lighting, background and spatial unchanged and held;
 distractors A4 holds where A1 did not (+7.1 points, raw p = 0.031, Holm 0.154: not a claim). The pre-registered prediction (disturbance drop 3-12 points) missed; the seed rule is triggered, so no positive claim stands.
-One seed per arm. Report [docs/GEN_G2_20261214.md](GEN_G2_20261214.md), data [docs/GEN_G2_COLLECTION_20261212.md](GEN_G2_COLLECTION_20261212.md). The G2 dataset and the A4 checkpoints are on the Hub (private).
+One seed per arm. Report [docs/GEN_G2_20261214.md](GEN_G2_20261214.md), data [docs/GEN_G2_COLLECTION_20261212.md](GEN_G2_COLLECTION_20261212.md). The G2 dataset and the A4 checkpoints are on the Hub (public since 2026-12-14).
 **Closed on 2026-12-14 as a null result:** the seed rule was triggered and the user decided not to run the extra A1 seed and not to claim anything positive for G2. Also found: the recovery expert was below its own pilot bars
 (`drop` 84/90 feasible attempts, one height quintile 43/48, noise deviation 9.1 mm of 10), 54 of the 480 `drop` episodes end with a toppled target and 102 of 480 `move` episodes fire at tick 0.
 
@@ -35,7 +35,7 @@ model, **A1**, was trained with exactly A2's recipe (126,900 updates, same input
   interpolation within a trained range, not generalization beyond it. Only background textures, distractor shapes and disturbances were novel to A1.
 - **Prediction** written before any run: 10 of 15 ranges hit; the 5 misses were all in A1's favour (mostly spatial).
 
-Report [docs/GEN_G1_20261115.md](GEN_G1_20261115.md), data [docs/GEN_G1_COLLECTION_20261111.md](GEN_G1_COLLECTION_20261111.md). The G1 dataset and checkpoints are published (private, 2026-12-07); see the artifact index.
+Report [docs/GEN_G1_20261115.md](GEN_G1_20261115.md), data [docs/GEN_G1_COLLECTION_20261111.md](GEN_G1_COLLECTION_20261111.md). The G1 dataset and checkpoints are published (private on 2026-12-07, public since 2026-12-14); see the artifact index.
 
 ---
 
@@ -82,7 +82,7 @@ as a sidecar (S0).
 - **Next:** M4 (output side; little headroom left on this layout set) and pi0.5 on the same data last (M1); the user has set a different direction.
 
 Reports: [M0](VLA_INPUTS_M0_20261031.md) · [S0](VLA_INPUTS_S0_20261030.md) · [M2](VLA_INPUTS_M2_20261103.md) · [M3](VLA_INPUTS_M3_20261105.md) · [M3b](VLA_INPUTS_M3B_20261109.md) ·
-[programme spec](superpowers/specs/2026-10-30-vla-inputs-programme-design.md). Nothing from this programme was published at the time; A2's and A3's weights were archived on the Hub (private) on 2026-12-12.
+[programme spec](superpowers/specs/2026-10-30-vla-inputs-programme-design.md). Nothing from this programme was published at the time; A2's and A3's weights were archived on the Hub on 2026-12-12 (public since 2026-12-14).
 
 ## 2026-10-27 — Props P3 — Food vs Drinks evaluated, failed, deleted
 
