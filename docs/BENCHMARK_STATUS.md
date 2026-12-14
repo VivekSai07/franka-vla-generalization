@@ -1,5 +1,13 @@
 # Franka benchmark: start here
 
+## G2 evaluated: the recovery data did not move the disturbance axis - 2026-12-14
+
+A4 (G1 plus 1,200 recovery episodes, 189,290 updates) on G0's benchmark ([report](GEN_G2_20261214.md)): nominal 128/142 = A1's 128; disturbance 105/140 against A1's 104
+(+0.7 points [-7.9, +8.6], Holm p 1.0; own drop +15.0 against +15.7, not held); toppled `drop` targets recovered 0/12 (A1 0/12); recovered of fired 105/134 (A1 103/133);
+lighting, background, spatial unchanged and held; distractors A4 holds (A1 did not; +7.1 points, raw p 0.031, **Holm 0.154, not a claim**). **Primary criterion not met; the G2-h seed rule is triggered.**
+The prediction (disturbance drop 3-12, toppled recovered 3-9) missed, in the opposite direction from the earlier misses (FAILURES #79). Selection winner = the final checkpoint (139/144);
+chain 09:31-15:23 (selection 199 min, benchmark 148 min). Open, the user decides: an extra A1 seed (about 40 GPU hours), or a diagnosis of why the toppled re-grasp did not transfer.
+
 ## G2 collected and sealed, training launched - 2026-12-12
 
 1,200 recovery episodes (480 `drop`, 480 `move`, 240 noise; 658,764 frames) merged, verified (2,400 videos) and sealed, fingerprint `eec00305…` ([report](GEN_G2_COLLECTION_20261212.md)).

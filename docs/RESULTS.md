@@ -6,6 +6,22 @@ failures and lessons in [FAILURES.md](FAILURES.md).
 
 Download corresponding datasets/checkpoints: [HF artifact index](HUGGING_FACE_ARTIFACTS.md).
 
+## G2, A4 (G1 plus 1,200 recovery episodes) against A1 on G0's benchmark (2026-12-14) — measured, not sealed
+
+A4 = A2's inputs, trained on G1's 2,700 + G2's 1,080 training episodes, 189,290 updates (8/9 epoch), forced-open and noise-burst targets masked; checkpoint 189,290 (selection 139/144). Same 142 layouts as G0, paired by layout, Holm over five.
+
+| axis | A4 perturbed | A1 | A4 minus A1, points [95% CI] | Holm p | A4's own drop | A1's own drop | held A4 / A1 |
+|---|---|---|---|---|---|---|---|
+| lighting | 126/142 | 129 | -2.1 [-7.7, +3.5] | 1.0 | +1.4 | -0.7 | yes / yes |
+| background | 128/142 | 126 | +1.4 [-4.2, +7.0] | 1.0 | 0.0 | +1.4 | yes / yes |
+| distractors | 124/141 | 114 | +7.1 [+1.4, +12.8] (raw p 0.031) | 0.154 | +2.1 | +9.2 | yes / no (4.1 layouts from the line) |
+| spatial | 129/142 | 136 | -4.9 [-10.6, +0.7] | 0.57 | -0.7 | -5.6 | yes / yes |
+| **disturbance** | 105/140 | 104 | **+0.7 [-7.9, +8.6]** | 1.0 | **+15.0 [+8.6, +22.1]** | +15.7 | **no / no** |
+| nominal | 128/142 | 128 | 0.0 [-4.9, +4.9] | - | - | - | no cost |
+
+**Primary criterion not met.** Recovered of fired: A4 105/134 (`drop` 50/66, `move` 55/68), A1 103/133; toppled `drop` targets recovered 0/12 for both. Seed rule G2-h triggered (gain +0.7 < 10 points; distractors
+flip margin 4.1 < 5 layouts): no positive claim until an extra A1 seed (U10). The prediction (disturbance drop 3-12, toppled recovered 3-9) missed. Report: [docs/GEN_G2_20261214.md](GEN_G2_20261214.md). One seed per arm.
+
 ## G1, A1 (X-VLA trained on 3,000 randomized episodes) against A2 on G0's benchmark (2026-11-15) — measured, not sealed
 
 Same 144 benchmark layouts and trials as G0 (core `512806282b1f…`); A1 at 126,900 (selection winner, 131/144 on the selection tier) against A2 at 88,830. **A1 saw 0.89 epoch of

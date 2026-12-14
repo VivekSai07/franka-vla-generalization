@@ -300,6 +300,14 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     termination threshold that kills a shard and cannot be resumed is a gate; size it from a measured run of the real scheduler on the real plan, and rehearse the
     worst slot, not the average one. The pilot measured first attempts only, so it said nothing about retries.
 
+79. **G2's prediction that recovery demonstrations would cut the disturbance drop (to 3-12 points) and recover toppled targets (3-9 of 12) was wrong, and in the opposite direction from the four earlier misses.**
+    A1 (G1 alone) had drops of 15.7 points; A4 (G1 plus 1,200 recovery episodes at matched exposure) measured 15.0 [+8.6, +22.1]; gain over A1 +0.7 points [-7.9, +8.6], Holm p 1.0; toppled `drop` targets recovered 0/12 for both arms
+    although the data holds 54 toppled re-grasps (bottle 28, milk 24, can 2); recovered of fired 105/134 against 103/133 (predicted 112-126). M2, M3, G0 and G1 had all undershot the treatment's effect (#69, #72, #75); this one overshot it. The prediction was
+    anchored on counted failure mechanisms ("about 26 of 30 failed recoveries are in classes the data demonstrates") and treated demonstrating a class as fixing it. **Lessons:** (a) a failure class being present in the training data is a necessary
+    condition for fixing it, not evidence of it: the expert demonstrated re-grasps at release heights of 3-15 cm and durations 5-15 ticks, and the policy still closes without contact (8 of 66) or touches without lifting (8 of 66) after the same disturbance;
+    (b) a quarter of the pilot's `move` episodes fired at tick 0 and the pilot's expert missed three of its own bars: when the demonstrator is below its bars, the null is not about the idea; the report says so next to the figure;
+    (c) the seed rule was pre-registered and triggered by the null itself (gain < 10), which is correct: no claim from one pair of seeds. Source: [GEN_G2_20261214.md](GEN_G2_20261214.md).
+
 Broader lessons — every "just increment a counter" or "just leave state alone on retry" assumption in the fixed-layout pipeline broke under broad_workspace retries. Rejections need explicit cleanup for every piece of shared state (LeRobot buffer + PNG dir + attempts dir semantics + admit-count invariant). And a result is only interpretable once you know what the *absence* of the treatment scores on the same protocol.
 
 **Recurring meta-lesson — a green test suite is not evidence.** Six separate times (#10, #15, #20, #24, and twice while porting eval packages) the tests passed while the thing that actually runs was broken, because the tests exercised a *fixture*, a *constant*, the *wrong module*, or every path *except* the one the job takes. When adding a regression test, confirm it fails against the unfixed code. When forking a package, run the `symtable` undefined-name check from #24 before spending GPU time.

@@ -72,6 +72,13 @@ manifest verification. No X-VLA local-varied or SmolVLA broad-workspace model pu
 
 ---
 
+## Latest (2026-12-14): G2, recovery demonstrations — no change on the disturbance axis
+
+G1 left both disturbance levels failing (drop +15.7 points against its nominal). G2 added 1,200 scripted recovery episodes (re-grasp after a drop, re-approach after a move, DART noise) to G1's 3,000, with the forced-open and noise targets masked,
+at the same exposure. On G0's benchmark (142 layouts, paired): **disturbance 105/140 against A1's 104 (+0.7 points, 95% CI [-7.9, +8.6], Holm p = 1.0); toppled targets recovered 0/12 (A1 0/12); nominal 128/142 each;** lighting, background and spatial unchanged and held;
+distractors A4 holds where A1 did not (+7.1 points, raw p = 0.031, Holm 0.154: not a claim). The pre-registered prediction (disturbance drop 3-12 points) missed; the seed rule is triggered, so no positive claim stands.
+One seed per arm. Report [docs/GEN_G2_20261214.md](docs/GEN_G2_20261214.md), data [docs/GEN_G2_COLLECTION_20261212.md](docs/GEN_G2_COLLECTION_20261212.md). The G2 dataset is on the Hub (private).
+
 ## Latest (2026-11-15): G1, randomized training data — spatial and lighting fixed, distractors and disturbance not
 
 G0 showed that A2 (P2's data plus force in the state) collapses on spatial changes (4 of 142). G1 asks whether **randomizing the training data** helps. 3,000 expert
