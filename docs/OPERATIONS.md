@@ -401,7 +401,7 @@ merged, branches kept): `feat-g1`, `feat-g1-eval`, `feat-generalization`, `feat-
 **Reclaimed 2026-12-03 (user instruction, per path; free 71 to 163 GiB, 97.5 GB counted):** G1's scratch gates, the heavy folders `checkpoints/` and `resume/` of `outputs/train/xvla_g1_rand_v1_preflight`
 and `_resumeproof` (49 GB; their `result.json` and claim files stay, and are copied into the G1 bundle), `outputs/train/xvla_g1_rand_v1/checkpoints/step_126900/training_state.pt` (7 GB); A3's checkpoints
 50,760, 76,140, 88,830, 114,210 and 126,900 (`xvla_p2_force_box_v1` keeps `step_101520`, M3b's policy; all six are in the M3 bundle on Windows); A2's checkpoints 50,760, 76,140, 101,520, 114,210 and 126,900
-(`xvla_p2_force_v1` keeps `step_088830`, the control of G0 and G1; the M2 bundle on Windows holds 88,830, 101,520 and 126,900, so **A2's 50,760, 76,140 and 114,210 now exist nowhere**); and the non-generalization
+(`xvla_p2_force_v1` keeps `step_088830`, the control of G0 and G1; the M2 bundle on Windows holds 88,830, 101,520 and 126,900, so **A2's 50,760, 76,140 and 114,210 now exist nowhere**); (the surviving 88,830 and 101,520 were pushed to the Hub and deleted locally on 2026-12-12, below); and the non-generalization
 outputs `props_p1_data` (sealed P1 dataset, 3.2 GB, on the Hub and Windows), `xvla_props_p1_eval_browse`, `xvla_props_p2_retest`, `implementation` and `diagnostics` (3 GB). Every target was checked for hardlinks
 (none) and the kept weights were re-hashed against their markers first. Consequences: A2's and A3's `verify_checkpoints` and M0's `compare` for A2 and A3 cannot pass on the GPU host any more (their results and
 the G0 and G1 comparisons are unaffected: `gen_g1_compare` reads stored stage results and verifies the arm closures, not the weights); P1 training, evaluation and tests cannot run here. Not deleted although offered: the 2.5 GB of
@@ -410,7 +410,22 @@ old pre-props run records `outputs/train/xvla_franka_stacking_*` and `xvla_props
 
 **Reclaimed 2026-12-03, second step (G1 bundle verified on Windows; free 163 to 227 GiB):** G1's intermediate checkpoints 1, 50,760, 76,140, 88,830 and 114,210 and the staged bundle `outputs/downloads_20261119/gen_g1/` (17.7 GB counted: they were hardlinked in both places). `xvla_g1_rand_v1` keeps 126,900 and 101,520 (re-hashed); the sealed G1 dataset is untouched. The only full G1 archive is now the Windows copy (every weight, the dataset root, both evaluation campaigns, a source snapshot at `10c02b5`); its `verify_bundle.py` passed there with the expected hashes. Note the Windows folder is nested one level (`gen_g1\gen_g1`).
 
-**Disk.** As of 2026-12-03: 879 GB total, **227 GB free (73% full)** (163 GB before the second step) after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
+**Reclaimed 2026-12-12 (G2 running; free 77 to 107 GB), at the user's instruction, each target hash-checked against the Hub first (LFS sha256 or git blob sha1 for every file):**
+G2's 16 collection shards (`g2_20261211_shards`, 16 GB; the merge had verified every episode and video against them), the H.264 preview folder and the upload staging
+(the dataset is on the Hub with the previews under `preview_h264/`), and the weights of **A0** (props P2 steps 101,520 and 126,900, on the Hub as `xvla-franka-props-p2-101520`), **A2**
+(step 88,830) and **A3** (step 101,520), the last two pushed first to the new repos `xvla-franka-vla-inputs-m2-force-88830` and `xvla-franka-vla-inputs-m3-box-101520` (private at first, public since 2026-12-14; see
+[HUGGING_FACE_ARTIFACTS.md](HUGGING_FACE_ARTIFACTS.md)). Consequence: any re-evaluation of A0, A2 or A3 needs the weights downloaded from the Hub into their old paths first (the result files and
+checkpoint records stayed; G0's and G1's comparisons read stored results). Kept on purpose: A1's two checkpoints (the extrapolation tier needs them), G1's and G2's sealed datasets (training), the
+base bundle, and the G2 gate directories `xvla_g2_recovery_v1_preflight` and `_resumeproof` (23 GB each, re-audited by `train()`; reduce them after training as for G1; **superseded 2026-12-14, see the next paragraph**). Docker's 214 GB of images and
+84 GB of build cache belong to many users of this machine and were not touched; `~/.cache/huggingface` (17 GB) was not touched.
+
+**G2 state after training and evaluation, 2026-12-14.** A4's training run `outputs/train/xvla_g2_recovery_v1` finished (189,290 updates, 0.519 s/update, 28.0 h wall, one run, no resume) and holds 50 GB: `checkpoints/` 30 GB
+(`step_000001`, `075716`, `113574`, `132503`, `151432`, `170361`, `189290`; the evaluated and selected one is 189,290), `resume/` 20 GB (snapshots 184,600 and 187,200). Free disk before the clean-up: **68 GB (92%)**.
+**Done 2026-12-14** (training will not be resumed; at the user's instruction): the heavy `checkpoints/` and `resume/` folders of the two gate folders (`xvla_g2_recovery_v1_preflight`, `_resumeproof`, 23 GB each) were deleted as for G1, leaving their result, claim and metrics files (144 KB and 164 KB; `xvla_g2_recovery_v1/result.json` binds `resume_proof_sha256` and `scratch_result_sha256`, so those result files must stay), the run's `resume/` (20 GB) and the final optimizer state `checkpoints/step_189290/training_state.pt` (7 GB) were deleted: the run now holds 24 GB (seven checkpoints of 3.3 GB without optimizer state) and **free disk is 140 GB (84%)**. The A4 checkpoints 189,290 (root) and 151,432 are published at `VivekSai07/xvla-franka-gen-g2-189290`, public, every file hash-checked ([record](GEN_G2_PUBLICATION_20261214.md)); see
+[HUGGING_FACE_ARTIFACTS.md](HUGGING_FACE_ARTIFACTS.md). The sealed G2 dataset `outputs/gen_g2_data/g2_20261211` (16 GB, seal `eec00305…`) stays: it is the training input and its Hub copy is the archive. The evaluation
+(`outputs/gen_g0/g0_20261109/arms/A4`) is a result record: keep it. Not run, therefore no disk to plan: the extra A1 seed (E6; the user decided against it, 2026-12-14).
+
+**Disk.** As of 2026-12-14 (evening): 879 GB total, **140 GB free (84% full)** after the clean-up above (it was 68 GB, 92%, with A4's gate folders and resume snapshots in place). As of 2026-12-03: 879 GB total, **227 GB free (73% full)** (163 GB before the second step) after the reclaim above (it was 71 GB, 92%: the user's other projects `humanoidVLA` and `dume-vlm-sim-poc` hold 167 GB of the home directory). As of 2026-11-18: 879 GB total, 127 GB free (85% full). `/var/log/syslog` had grown to 89 GB (19.6 GB + `syslog.1` 69.5 GB, root-owned) by 2026-11-15, which put free space at 37 GB;
 the user cleared it (2.8 MB on 2026-11-18). It has refilled this way before (2026-10-22, 2026-11-08): re-measure `df -h /` and `ls -la /var/log/syslog*` before every long run.
 (Older figures, kept for history:) As of 2026-10-17: 879 GB total, **248 GB free (71% full)** after the reclaim below (it was 59 GB, 94%; 203 GB before the
 P1/P2 intermediates went).
@@ -424,7 +439,7 @@ Storage census below for what is safe to reclaim.
 VLA inputs programme or G0/G1.** Added since: `outputs/gen_g1_data/g1_20261110` (G1, sealed, 33 GB, only copy, seal `845ac940…`) with its pilot, gate, lemon-gate and sheet folders;
 `outputs/train/xvla_g1_rand_v1` (30 GB; its 20 GB `resume/` was deleted 2026-11-19), plus `_preflight` and `_resumeproof` at 23 GB each, `_admission`, `_equivalence`, `_m2equivalence`);
 `outputs/gen_g0/g0_20261109` (G0 and G1 evaluation campaign, 6.6 GB: A0, A2, A1 arms, plan, feasibility, final); `outputs/vla_inputs_eval/m0_20261030` (M0 campaign, now also arm A1's
-comparison tier); `outputs/train/xvla_p2_force_v1` and `xvla_p2_force_box_v1` (20 GB each, A2 and A3).
+comparison tier); `outputs/train/xvla_p2_force_v1` and `xvla_p2_force_box_v1` (20 GB each, A2 and A3; **since 2026-12-12 only metadata, 65 and 120 MB: the weights are on the Hub**).
 
 Sealed, results-worthy datasets (all under `outputs/`, each is the *collection root* — the
 HF-Hub-ready LeRobot payload is the `dataset/` subdirectory only, ~1.1 GB; `attempts/`, `rejected/`,
@@ -510,8 +525,9 @@ and commit it, all as described in
 ## What must never be deleted or edited
 
 - `datasets/` — deleting the pilot manifest permanently broke `local_varied` provenance
-- any sealed dataset under `outputs/`, including `outputs/gen_g1_data/g1_20261110` (the only copy)
-- `outputs/train/xvla_g1_rand_v1` checkpoints 126,900 and 101,520 (the evaluated ones, the only ones left) and its gate `result.json` files; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's)
+- any sealed dataset under `outputs/`, including `outputs/gen_g1_data/g1_20261110` (the only copy) and `outputs/gen_g2_data/g2_20261211` (the Hub copy `VivekSai07/franka-panda-gen-g2-recovery-1200` is the archive)
+- `outputs/train/xvla_g1_rand_v1` checkpoints 126,900 and 101,520 (the evaluated ones, the only ones left) and its gate `result.json` files; `outputs/gen_g0/g0_20261109` (the control A2 and A0 results and A1's, and A4's under `arms/A4`)
+- `outputs/train/xvla_g2_recovery_v1/checkpoints` (A4: 189,290 is the evaluated one) until the Hub copy `VivekSai07/xvla-franka-gen-g2-189290` is hash-verified against it
 
 - any `*_preflight/result.json` whose run report records `scratch_result_sha256`
 - any file in a contract's `SOURCE_FILES`, or reachable from `provenance()`, **while a run is live**

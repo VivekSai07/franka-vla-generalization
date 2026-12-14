@@ -260,6 +260,9 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     the target 5 cm up, so it fires for a failed recovery as well as a failed grasp. Found when reading the compare file, before any claim was
     written. **Lesson:** reuse of an earlier protocol's label needs a check on the new conditions; report the sub-metric next to the label
     (here grasp-and-lift, and `recovered`). A cause split for disturbance trials (never lifted before vs after the disturbance) is open.
+    *Update 2026-12-07 (A1, [G2 diagnosis](GEN_G2_DIAGNOSIS_20261207.md)):* split from the traces after the event: of A1's 15 failed `drop`
+    recoveries, 13 re-closed without touching the target and 12 of the 15 are targets that **fell over** on release (no toppled trial recovered
+    in A0, A1 or A2, 0 of 36); `move`: 8 touched without lifting, 6 closed without contact.
 
 74. **A wrapper for the G1 evaluation would have mounted G0's campaign as M0's, and the frozen driver's tests forbid the new arm.** Two near misses
     while building the G1 chain, both caught by tests before any GPU time. (a) `scripts/gen_eval.sh` names only A0/A2/A3 and its tests, inside the
@@ -282,6 +285,28 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     holds background, not distractors or disturbance. **Lesson:** before reading a pass as generalization, check whether the test condition is inside the
     training distribution; state the range next to the figure. Also: a verdict that flips with the checkpoint (background: p 0.33 at 126,900, 0.0015 at
     101,520) is reported with both, the pre-registered one first.
+
+77. **The first draft of G2's disk budget copied G1's planning estimate instead of measuring G1's dataset.** G1's spec estimated its dataset
+    at about 17 GB; the sealed root is 33 GB. G2's first draft scaled the 17 GB figure to about 9 GB and left 46 GB free at the lowest point.
+    Measured (`du`, 2026-12-07), it is about 15 GB, about 30 GB while shards and the merge coexist, and **about 42 GB at the lowest point, 2 GB
+    above the stop line, and only if the shards are deleted after verification**. Caught before the spec went to the user. **Lesson (#51,
+    #52, #61):** size from the measured predecessor artefact (`du` on the real folder), never from the predecessor's plan.
+78. **G2's collector abort thresholds were copied from G1's rate, and a simulation of the scheduler on the real plan showed shard 0 would die at slot 62.**
+    The collector took G1's 0.8 rejected attempts per slot (60 per shard) and the plan's 12 attempts per slot (4 scenes x 3 draws). G2 adds `infeasible_pose`
+    (cereal lying flat after a drop), which belongs to the scene, so a new expert draw barely helps: replaying `run_schedule`'s attempt logic unrendered on all 480 `drop`
+    slots found slot 62 failing all 12 attempts (admitted on the 13th, a fifth scene), which raises `SlotExhausted` and which `--resume` re-raises at once, and
+    shards with 37-51 simulated rejections against a budget of 60 that is unrecoverable once crossed. Found by a reviewer in the review before launch (the pilot's 240
+    first attempts never reach a second attempt). Fixed before any episode: 12 scenes per slot (36 attempts), budget 120, plan digest unchanged. **Lesson:** a
+    termination threshold that kills a shard and cannot be resumed is a gate; size it from a measured run of the real scheduler on the real plan, and rehearse the
+    worst slot, not the average one. The pilot measured first attempts only, so it said nothing about retries.
+
+79. **G2's prediction that recovery demonstrations would cut the disturbance drop (to 3-12 points) and recover toppled targets (3-9 of 12) was wrong, and in the opposite direction from the four earlier misses.**
+    A1 (G1 alone) had drops of 15.7 points; A4 (G1 plus 1,200 recovery episodes at matched exposure) measured 15.0 [+8.6, +22.1]; gain over A1 +0.7 points [-7.9, +8.6], Holm p 1.0; toppled `drop` targets recovered 0/12 for both arms
+    although the data holds 54 toppled re-grasps (bottle 28, milk 24, can 2); recovered of fired 105/134 against 103/133 (predicted 112-126). M2, M3, G0 and G1 had all undershot the treatment's effect (#69, #72, #75); this one overshot it. The prediction was
+    anchored on counted failure mechanisms ("about 26 of 30 failed recoveries are in classes the data demonstrates") and treated demonstrating a class as fixing it. **Lessons:** (a) a failure class being present in the training data is a necessary
+    condition for fixing it, not evidence of it: the expert demonstrated re-grasps at release heights of 3-15 cm and durations 5-15 ticks, and the policy still closes without contact (8 of 66) or touches without lifting (8 of 66) after the same disturbance;
+    (b) a quarter of the pilot's `move` episodes fired at tick 0 and the pilot's expert missed three of its own bars: when the demonstrator is below its bars, the null is not about the idea; the report says so next to the figure;
+    (c) the seed rule was pre-registered and triggered by the null itself (gain < 10), which is correct: no claim from one pair of seeds. Source: [GEN_G2_20261214.md](GEN_G2_20261214.md).
 
 Broader lessons — every "just increment a counter" or "just leave state alone on retry" assumption in the fixed-layout pipeline broke under broad_workspace retries. Rejections need explicit cleanup for every piece of shared state (LeRobot buffer + PNG dir + attempts dir semantics + admit-count invariant). And a result is only interpretable once you know what the *absence* of the treatment scores on the same protocol.
 

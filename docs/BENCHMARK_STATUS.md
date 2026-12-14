@@ -1,5 +1,43 @@
 # Franka benchmark: start here
 
+## G2 evaluated: the recovery data did not move the disturbance axis - 2026-12-14
+
+A4 (G1 plus 1,200 recovery episodes, 189,290 updates) on G0's benchmark ([report](GEN_G2_20261214.md)): nominal 128/142 = A1's 128; disturbance 105/140 against A1's 104
+(+0.7 points [-7.9, +8.6], Holm p 1.0; own drop +15.0 against +15.7, not held); toppled `drop` targets recovered 0/12 (A1 0/12); recovered of fired 105/134 (A1 103/133);
+lighting, background, spatial unchanged and held; distractors A4 holds (A1 did not; +7.1 points, raw p 0.031, **Holm 0.154, not a claim**). **Primary criterion not met; the G2-h seed rule is triggered (and the user chose not to run the extra seed, below).**
+The prediction (disturbance drop 3-12, toppled recovered 3-9) missed, in the opposite direction from the earlier misses (FAILURES #79). Selection winner = the final checkpoint (139/144);
+chain 09:31-15:23 (selection 199 min, benchmark 148 min). **Decided by the user 2026-12-14: the extra A1 seed (E6) is not run, and nothing positive is claimed for G2** (it would have cost about 28-30 GPU hours of training plus about 9 hours of evaluation);
+a diagnosis of why the toppled re-grasp did not transfer, the demo (plan Task 11), G3 and the extrapolation tier remain open and unscheduled. Training itself finished the same morning (09:29): 189,290 updates, 0.519 s/update, 28.0 h wall,
+one run without resume, checkpoints 1, 75,716, 113,574, 132,503, 151,432, 170,361, 189,290 (50 GB; free disk 68 GB, 92% before the clean-up). Done on 2026-12-14 at the user's instruction (training will not be resumed): the two gate folders lost their `checkpoints/` and `resume/` (46 GB; their result files stay), the run's `resume/` (20 GB) and the final optimizer state `training_state.pt` (7 GB) were deleted; free disk 140 GB (84%).
+The G1 and G2 datasets, the G1 and A4 models and the A2 and A3 archives were made **public** on the Hub (the private quota of about 100 GB was full); A4 is `VivekSai07/xvla-franka-gen-g2-189290` (root step 189,290, `checkpoints/step_151432`), every file hash-verified ([publication record](GEN_G2_PUBLICATION_20261214.md), [HUGGING_FACE_ARTIFACTS.md](HUGGING_FACE_ARTIFACTS.md)). The branch `feat/g2-recovery` is not merged into `main` (the user decides).
+
+## G2 collected and sealed, training launched - 2026-12-12
+
+1,200 recovery episodes (480 `drop`, 480 `move`, 240 noise; 658,764 frames) merged, verified (2,400 videos) and sealed, fingerprint `eec00305…` ([report](GEN_G2_COLLECTION_20261212.md)).
+54 of 480 `drop` episodes end with a toppled target (bottle 28, milk 24, can 2; flat cereal is rejected as infeasible); 102 of 480 `move` episodes fire at tick 0.
+Training package `xvla_g2_recovery` (S = 1,703,576 complete starts, N = 189,290 updates, U5 constants `84e83b11…`, masked forced-open and noise-burst targets), five gates passed
+(admission, preflight, resume-proof, equivalence, G1-equality); training started 19:36 at 0.58 s/update (about 30 h). The masked path also zeroes a removed label in the model input,
+because X-VLA feeds the noised label to the transformer; verified on the real model under the runner's deterministic settings. The sealed videos are AV1; H.264 previews are in `outputs/gen_g2_data/g2_20261211_preview/`.
+
+## G2 pilot gate failed three bars, accepted by the user, collection launched - 2026-12-11
+
+The recovering expert's pilot ([report](GEN_G2_GATE_20261211.md)): `drop` 84/90 feasible (bar 95%), `move` 93/96, noise 47/48; per object all at or above 90%;
+height quintile 3 43/48 (bar 90%); noise median per-burst hand deviation 9.13 mm (bar 10 mm); determinism 8/8 byte-equal. The `drop` topple share was 22.9%, then 20.8%
+after the pre-registered U1 widening of release heights to [3, 15] cm (it does not rise; U1 fires once). 5 of the 7 first-run `drop` failures are toppled milk or bottle
+re-grasps; **24 of 96 `move` attempts fire at tick 0** (a start-layout shift, not an interruption). The user accepted the gate with these caveats and asked for collection.
+Review before launch found two collector thresholds that would have killed shard 0 at slot 62 (FAILURES #78); fixed (36 attempts per slot, budget 120 per shard).
+Launched 16:13 as 16 shards from `.worktrees/g2-run` (commit `0ccf747`); admitted 11/1,200 after 7 minutes under a machine load of 65.
+
+## G2 diagnosis from stored trials, spec drafted - 2026-12-07
+
+CPU only, no new rollouts ([report](GEN_G2_DIAGNOSIS_20261207.md)). **12 of A1's 15 failed `drop` recoveries are a tall target that fell over when released**
+(milk 5, bottle 3 on their side, cereal 4 flat); 0 of 36 toppled `drop` trials recovered in A0, A1 or A2, while A1 recovered 51 of 54 upright drops.
+The frozen expert restarted from a lying pose grasps milk, can, bread (24/24 each), bottle (21/24), cereal on its narrow side (12/12), not cereal lying flat (0/12).
+`move`: 8 of 15 touched without lifting, 6 closed without contact, 7 are milk. Distractors: of 18 failures attributable to the distractors, 6 lost in carry, 6 went
+to a distractor, 4 touched without a stable lift, 2 missed. G1's 46 expert rejections are 42 lemon grasps in 22 layouts. Held-out pairs on M0's tier: A1 78/96, A2 84/96
+(p = 0.31; milk → blue 31 vs 40, exploratory). The user answered the open questions the same day; the [G2 spec](superpowers/specs/2026-12-07-g2-recovery-data-design.md)
+is written with its prediction and awaits approval *(approved by the user the same day)*. Branch `feat/g2-recovery`, worktree `.worktrees/feat-g2`.
+
 ## G1 archive verified on Windows, intermediate checkpoints deleted - 2026-12-03
 
 The user's Windows copy of the G1 bundle passed `verify_bundle.py` there (seven weights, the dataset fingerprint `845ac940…` over 15,011 files, plan digest, base model, 4,284 + 1,719 trials, 10 A1 stage results: ALL CHECKS PASSED).
@@ -40,7 +78,7 @@ Chain finished 2026-11-13 21:49 (11 h 10 min, no failures). Selection winner 126
 130/142; **held on lighting, background, spatial; not on distractors (drop 9.2, upper bound 15.6) or disturbance (15.7)**; beats A2 on four axes (Holm); criterion "held and beats A2"
 met on lighting and spatial (3 of 5 at 101,520, background added); spatial 136/142 against 4/142; disturbance recovered 103/133 against 73/133; M0 nominal 511/573 against 523.
 Prediction R4: 10 of 15 ranges hit, 5 missed, all in A1's favour. Caveats: 0.89 epoch against A2's 5.0; spatial and lighting levels are inside the training ranges by design; one seed.
-G2's start condition holds (both disturbance levels fail the bar); not started. [Report](GEN_G1_20261115.md).
+G2's start condition holds (both disturbance levels fail the bar); not started *(superseded: G2 ran and closed as a null result on 2026-12-14, see the first entry)*. [Report](GEN_G1_20261115.md).
 
 ## G1 evaluation chain launched - 2026-11-13 (superseded by the entry above: the chain finished and the results are in)
 
