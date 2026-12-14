@@ -20,7 +20,7 @@ A4 = A2's inputs, trained on G1's 2,700 + G2's 1,080 training episodes, 189,290 
 | nominal | 128/142 | 128 | 0.0 [-4.9, +4.9] | - | - | - | no cost |
 
 **Primary criterion not met.** Recovered of fired: A4 105/134 (`drop` 50/66, `move` 55/68), A1 103/133; toppled `drop` targets recovered 0/12 for both. Seed rule G2-h triggered (gain +0.7 < 10 points; distractors
-flip margin 4.1 < 5 layouts): no positive claim until an extra A1 seed (U10). The prediction (disturbance drop 3-12, toppled recovered 3-9) missed. Report: [docs/GEN_G2_20261214.md](GEN_G2_20261214.md). One seed per arm.
+flip margin 4.1 < 5 layouts): no positive claim without an extra A1 seed (U10); **the user decided on 2026-12-14 not to run it, so no positive claim is made for G2**. The prediction (disturbance drop 3-12, toppled recovered 3-9) missed. Report: [docs/GEN_G2_20261214.md](GEN_G2_20261214.md). One seed per arm.
 
 ## G1, A1 (X-VLA trained on 3,000 randomized episodes) against A2 on G0's benchmark (2026-11-15) — measured, not sealed
 

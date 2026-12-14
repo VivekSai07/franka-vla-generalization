@@ -1,5 +1,10 @@
 # G2 — recovery demonstrations and X-VLA training at matched exposure — Implementation Plan
 
+> **Status 2026-12-14 (dated note; the plan below is unchanged).** Tasks 1-10 are done and their boxes ticked; **G2 is closed as a null result**: A4 105/140 against A1's 104 on disturbance
+> (+0.7 points [-7.9, +8.6]), primary criterion not met ([GEN_G2_20261214.md](../../GEN_G2_20261214.md)). Deviations from the text below: Task 8 ran from the detached worktree `.worktrees/g2-train` at `a1cad72`
+> (not `g2-run`, which collected the data) and took about 28 h wall (0.519 s/update), not 42-45 h; Task 10 ran from `.worktrees/g2-eval` at `8d303b4`. Task 10's last line (G2-h triggered: stop and plan the extra A1 seed with the user)
+> was followed: the user decided on 2026-12-14 **not to run the extra A1 seed** and not to claim anything positive for G2. **Still open: Task 11 (interactive demo, to be designed with the user) and the extrapolation tier** (a separate spec and plan; not started).
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to
 > implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. As G1's plan, this fixes files, interfaces, values,
 > tests and gates; the code is written at execution time, test first, in the order below.
@@ -55,16 +60,16 @@ Motivation: [../../GEN_G2_DIAGNOSIS_20261207.md](../../GEN_G2_DIAGNOSIS_20261207
 `GATE = {"drop": 96, "move": 96, "noise": 48}`, `MAX_TICKS = 1200`, `MAX_RECOVERIES = 2`; `plan.recovery_params(kind, rng) -> dict`;
 `contract.provenance()`, `contract.check_plan(plan)`.
 
-- [ ] Tests first (`test_plan.py`): 1,200 slots, kinds 480/480/240, train/validation 1,080/120 within each kind in G1's 90/10; G1's cells
+- [x] Tests first (`test_plan.py`): 1,200 slots, kinds 480/480/240, train/validation 1,080/120 within each kind in G1's 90/10; G1's cells
   (`milk→blue`, `bread→orange` never present), distractor-count, height-quintile and region decks exact per kind; every `Condition` has
   `pool == "train"`; identities disjoint from G1's plan, G0's plan and every gate namespace (`gen:g2:gate`); and the parameter draws:
   `drop` h in [0.03, 0.12] with none in [0.045, 0.055], d in {5..15} minus {10}; `move` t in [0.03, 0.10] minus [0.055, 0.065], D in
   [0.04, 0.12] minus [0.075, 0.085], direction uniform; `noise` σ in [0.01, 0.03], burst length 5-15, gap 30-60. A `U1_FALLBACK = (0.03, 0.15)`
   constant exists and is unused unless `HEIGHTS = "fallback"`. Plan digest pinned. Test pools never read (fails if `pools.test_*` is touched).
-- [ ] Implement `plan.py` by forking G1's sampler (scene draws reused through its functions, imported read-only where they are pure);
+- [x] Implement `plan.py` by forking G1's sampler (scene draws reused through its functions, imported read-only where they are pure);
   `contract.py` as G1's with `PACKAGES = ("experiments/gen_g2_data", "experiments/gen_g1_data", "experiments/props_p2_data", "experiments/gen_scene")`,
   `OUTPUT = "outputs/gen_g2_data"`, `MIN_FREE_BYTES = 60 GiB`.
-- [ ] Run the package's tests in the admission image; commit `G2: collection plan`.
+- [x] Run the package's tests in the admission image; commit `G2: collection plan`.
 
 ### Task 2: disturbance and noise drivers (CPU; pure, no simulator)
 
@@ -75,11 +80,11 @@ Motivation: [../../GEN_G2_DIAGNOSIS_20261207.md](../../GEN_G2_DIAGNOSIS_20261207
 `kind ∈ {"force_open", "teleport", "burst"}`; `Drop.forced_open(tick) -> bool`; `Noise.offset(tick) -> np.ndarray (7,) | None`;
 `move_target(start_xy, distance, angle, scene_xy) -> tuple | None` (G0's rules `spaced → free → physical` with the distance as a parameter).
 
-- [ ] Tests first: `Drop` fires once, in `lift` only, at the first tick the target is ≥ h above start, and forces open exactly d ticks;
+- [x] Tests first: `Drop` fires once, in `lift` only, at the first tick the target is ≥ h above start, and forces open exactly d ticks;
   `Move` fires once, before any close command, at the first tick `|grasp − target|_xy ≤ t`; `Noise` produces bursts of the drawn lengths and
   gaps only in `approach`, `descend`, `lift`, `move`, offsets constant within a burst, zero on the gripper; `move_target` reproduces
   `gen_scene.levels`' placement exactly when distance = 0.08 (the frozen rule as oracle), and respects G0's move region.
-- [ ] Implement; commit `G2: disturbance drivers`.
+- [x] Implement; commit `G2: disturbance drivers`.
 
 ### Task 3: the recovering expert (robosuite image)
 
@@ -90,13 +95,13 @@ Motivation: [../../GEN_G2_DIAGNOSIS_20261207.md](../../GEN_G2_DIAGNOSIS_20261207
 `infeasible`, `labels`, `applied`, `forced_open`, `noise_burst`, `recovery_index`); `MAX_GRASP_WIDTH_M` measured from the model and pinned;
 `infeasible_pose(model, data, name) -> bool`.
 
-- [ ] Tests first: **equality** — with `driver=None` the actions, qpos, object poses and result equal `GenExpert.run` byte for byte on 12 G1 plan
+- [x] Tests first: **equality** — with `driver=None` the actions, qpos, object poses and result equal `GenExpert.run` byte for byte on 12 G1 plan
   episodes the frozen expert succeeds on; **lost grasp** — after a `Drop` the expert returns to `approach` with a fresh plan once the target is
   at rest (≤ 30 ticks) and succeeds on upright and lying milk; **`test_lying_regrasp`** — milk, can and bottle laid on their side succeed (the
   probe's poses); **infeasible** — cereal lying flat returns `infeasible=True` at the re-plan and stops; **teleport** — after a `Move` the
   plan is re-made from the new pose (and never without a teleport, so a rolling lemon does not trigger it); **bursts** — label ≠ applied only on
   burst frames; after a burst the integrated target equals the measured joints; **at most 2 recoveries**; `MAX_TICKS = 1200`.
-- [ ] Implement by forking `GenExpert.run`'s loop into the subclass (inherit `plan_grasp`, `_target`, `_measure`, `_lifted`); commit `G2: recovering expert`.
+- [x] Implement by forking `GenExpert.run`'s loop into the subclass (inherit `plan_grasp`, `_target`, `_measure`, `_lifted`); commit `G2: recovering expert`.
 
 ### Task 4: episode, record, admission, signals (robosuite image)
 
@@ -108,10 +113,10 @@ columns `action` (the label), `observation.state`, both images, plus `forced_ope
 per-episode sidecar `episodes/<name>.npz` with `applied_action`, events and parameters; `validate.GATES = G1's + ("fired", "recovered", "feasible")`;
 rejection reasons `not_fired`, `no_loss`, `infeasible_pose`, `expert`, plus G1's.
 
-- [ ] Tests first: `test_replay_with_events` (a `drop` and a `move` episode replay byte-equal with the events, and fail when an event tick is
+- [x] Tests first: `test_replay_with_events` (a `drop` and a `move` episode replay byte-equal with the events, and fail when an event tick is
   shifted by one); `test_not_fired_rejected`; `test_signals_match_s0` (signals equal S0's computation on the replayed state); a dataset schema
   test that the new columns exist with the right dtypes; the rejection budget counts per kind, per object and per reason.
-- [ ] Implement; commit `G2: recorder and admission`.
+- [x] Implement; commit `G2: recorder and admission`.
 
 ### Task 5: pilot gate, topple check, determinism, contact sheet (robosuite image) — **STOP for the user**
 
@@ -120,20 +125,21 @@ rejection reasons `not_fired`, `no_loss`, `infeasible_pose`, `expert`, plus G1's
 **Interfaces — produces:** `gate.verdict(rows) -> dict` with bars `per_kind ≥ 0.95` (feasible attempts), `per_object ≥ 0.90` (pooled),
 `per_quintile ≥ 0.90`, `noise_success ≥ 0.95`, `noise_median_max_dev_m ≥ 0.01`, plus counts `infeasible`, `not_fired`, `topple_share`.
 
-- [ ] Tests first: `verdict` on synthetic rows at and just below each bar (e.g. 91/96 fails per kind, 92/96 passes; infeasible rows leave the
+- [x] Tests first: `verdict` on synthetic rows at and just below each bar (e.g. 91/96 fails per kind, 92/96 passes; infeasible rows leave the
   denominator); topple share computed from `toppled`.
-- [ ] Run the pilot (96/96/48 first attempts, unrendered, `gen:g2:gate`), determinism (8 attempts twice, byte-equal), and the noise deviation
+- [x] Run the pilot (96/96/48 first attempts, unrendered, `gen:g2:gate`), determinism (8 attempts twice, byte-equal), and the noise deviation
   (each noise attempt also run with σ = 0, same draw). If `topple_share < 0.25`: set `HEIGHTS = "fallback"` (U1), re-pin the plan digest, re-run
   the `drop` pilot once. Render the 24-episode contact sheet (8 per kind, lying targets included).
-- [ ] Commit the gate record; report every bar with counts. **Stop: the user approves the contact sheet and the gate before collection.**
+- [x] Commit the gate record; report every bar with counts. **Stop: the user approves the contact sheet and the gate before collection.**
+  *(Done 2026-12-11: the report [GEN_G2_GATE_20261211.md](../../GEN_G2_GATE_20261211.md) is committed; the gate record folders stay under the gitignored `outputs/gen_g2_data/` of `.worktrees/feat-g2` and are being deleted by the user after training, 2026-12-14. U1 fired once and the pilot was re-run at `487d657`.)*
 
 ### Task 6: collection, merge, seal (robosuite image, CPU) — **STOP before deleting shards**
 
-- [ ] `df -h /` (≥ 60 GiB free). 16 shard containers (3 cores each, `LP_NUM_THREADS=3`, `--ulimit nofile=65536:65536`, large `/tmp`), resume
+- [x] `df -h /` (≥ 60 GiB free). 16 shard containers (3 cores each, `LP_NUM_THREADS=3`, `--ulimit nofile=65536:65536`, large `/tmp`), resume
   and rollback as G1; poll with `docker ps` and `status`.
-- [ ] Merge (`merge.py` forked; verify every episode and video against its shard), validate, seal. Report `docs/GEN_G2_COLLECTION_<date>.md`
+- [x] Merge (`merge.py` forked; verify every episode and video against its shard), validate, seal. Report `docs/GEN_G2_COLLECTION_<date>.md`
   (rejections per kind/object/reason, topple share, infeasible rate, recovery counts, the seal). Docs pass. Commit.
-- [ ] **Stop: the user consents to deleting the shards folder** (the disk budget needs it before training).
+- [x] **Stop: the user consents to deleting the shards folder** (the disk budget needs it before training).
 
 ### Task 7: training package (admission image)
 
@@ -145,21 +151,21 @@ rejection reasons `not_fired`, `no_loss`, `infeasible_pose`, `expert`, plus G1's
 (0.4, 0.6, 0.7, 0.8, 0.9, 1.0)])`; `learning_rate(update)` with warmup `round(500*N/126900)`, cosine to 1e-5; `forces.CONSTANTS_SHA256`
 (union's training rows, pinned before training); `masking.masked_loss(policy, batch, joint_mask, gripper_mask) -> Tensor`.
 
-- [ ] Tests first: **`test_starts_variable_length`** (an episode of L frames gives L − 29 starts, none crossing an episode; G1-only gives
+- [x] Tests first: **`test_starts_variable_length`** (an episode of L frames gives L − 29 starts, none crossing an episode; G1-only gives
   1,142,100); N, the grid and the warmup derived from the starts, never hard-coded (asserted against `checkpoint_updates(False)[-1]`);
   **`test_mask_reaches_loss`** on the runner's real update function: perturbing a gripper label at a `forced_open` frame, or a joint label at a
   `noise_burst` frame, leaves loss and gradients bit-equal; perturbing an unmasked one changes them; **fails on G1's runner**; with all masks
   true `masked_loss` equals `policy(batch)`'s loss (the runner uses `policy(batch)` unchanged for a batch without a masked target, so the G1
   equality gate is exact; the masked path is used only otherwise; my call, recorded in the README).
-- [ ] **Equality gate** (`--g1-equality`): pointed at G1's data alone, G1's constants and N = 126,900, the runner equals G1's runner byte for
+- [x] **Equality gate** (`--g1-equality`): pointed at G1's data alone, G1's constants and N = 126,900, the runner equals G1's runner byte for
   byte over 30 updates (metrics, weights, Adam moments).
-- [ ] Implement; fork hygiene; commit `G2: training package`.
+- [x] Implement; fork hygiene; commit `G2: training package`.
 
 ### Task 8: training gates and launch (admission image, GPU) — **STOP before `--train`**
 
-- [ ] From a detached worktree `.worktrees/g2-run` at the gated commit: `--check` → `--preflight` → `--resume-proof` → `--equivalence` →
+- [x] From a detached worktree `.worktrees/g2-run` at the gated commit: `--check` → `--preflight` → `--resume-proof` → `--equivalence` →
   `--g1-equality`; record each `result.json`. Disk guard 65 GiB. Supervisor from the `scripts/xvla_g1_night.sh` pattern.
-- [ ] **Stop: the user approves the launch** (about 42-45 h). Then `--train`; poll with `docker ps` and `result.json`, never `docker wait`;
+- [x] **Stop: the user approves the launch** (about 42-45 h). Then `--train`; poll with `docker ps` and `result.json`, never `docker wait`;
   status entries in `BENCHMARK_STATUS.md` at start and end.
 
 ### Task 9: arm A4 (robosuite image)
@@ -167,10 +173,10 @@ rejection reasons `not_fired`, `no_loss`, `infeasible_pose`, `expert`, plus G1's
 **Files:** create `experiments/vla_inputs_arm_xvla_g2/{__init__.py,adapter.py,README.md}`, tests `test_closure.py`, `test_adapter.py`,
 `test_parity.py`, `test_inference_boundary.py`.
 
-- [ ] Tests first: closure (G0's core hash equals A1's record; G1's force module never loaded; the arm's state builder uses G2's constants);
+- [x] Tests first: closure (G0's core hash equals A1's record; G1's force module never loaded; the arm's state builder uses G2's constants);
   **parity** on replayed G2 episodes — one `drop` (through the forced-open window), one `move` (through the teleport), one noise and one G1
   episode: the live 17-value state equals the training rows; inference boundary as A1's.
-- [ ] Write the README once, final (the arm manifest binds it). Commit `G2: arm A4`.
+- [x] Write the README once, final (the arm manifest binds it). Commit `G2: arm A4`.
 
 ### Task 10: evaluation and report (robosuite image + GPU) — **STOP before the chain**
 
@@ -178,14 +184,14 @@ rejection reasons `not_fired`, `no_loss`, `infeasible_pose`, `expert`, plus G1's
 `gen_g1_compare`: A4 against A1 at 126,900; Holm over five; held; U2's flat-cereal annotation; the diagnosis classifier on A4's trials; the
 G2-h trigger computed and printed).
 
-- [ ] Tests first, each mutation-checked (flip a sign, swap arms, drop a trial: the test must fail): the docker command's mounts (G0's campaign
+- [x] Tests first, each mutation-checked (flip a sign, swap arms, drop a trial: the test must fail): the docker command's mounts (G0's campaign
   as `/g0`, never M0's; FAILURES #74); compare's numbers on a synthetic campaign; the G2-h trigger (beats A1 on disturbance by < 10 points,
   or a held flip by < 5 layouts) and, if triggered, U10's rule (beat each seed).
-- [ ] **Stop: the user approves the chain.** Prepare A4 (six grid checkpoints) → smoke → selection → select → benchmark at the winner and at N
+- [x] **Stop: the user approves the chain.** Prepare A4 (six grid checkpoints) → smoke → selection → select → benchmark at the winner and at N
   → compare against A1 126,900. Report `docs/GEN_G2_<date>.md` against the prediction; docs pass (README, RESULTS, BENCHMARK_STATUS, TODO,
   INDEX, CLAUDE.md, OPERATIONS, specs). If G2-h triggers: stop and plan the extra A1 seed with the user (E6).
 
-### Task 11: interactive demo (last step; design with the user first)
+### Task 11: interactive demo (last step; design with the user first) — **OPEN, not started (2026-12-14)**
 
 - [ ] Settle with the user: display path (X11 window on the RTX desktop, or frames streamed to a browser over a forwarded port), the image (a
   demo-only image with GLFW if a window is used; never used for results), policy choice (A4 default; A1, A2), scene reset per instruction, key-triggered disturbances.
@@ -193,7 +199,7 @@ G2-h trigger computed and printed).
   randomized scene with `gen_scene`, read instructions from the terminal, run closed-loop to success or 1,200 ticks, print the outcome; untrained
   instruction templates are flagged. A smoke test that one instruction runs headless. No number from it is reported as a result.
 
-### In parallel: the extrapolation tier (A1 only)
+### In parallel: the extrapolation tier (A1 only) — **OPEN, not started (2026-12-14)**
 
 A separate spec and plan (evaluation only, a new evaluator version, never an edit of `gen_eval`): levels beyond G1's ranges and combined
 perturbations, A1 against its own nominal, prediction first, expert feasibility first. Not part of G2's claims; written when Tasks 1-6 leave CPU idle.

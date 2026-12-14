@@ -1,5 +1,11 @@
 # G2 — recovery demonstrations for closed-loop recovery (X-VLA, A2's inputs) — design
 
+> **Status note 2026-12-14 (added after the fact; every decision and the prediction below stand as written).** The status line below ("Nothing of G2 is built") was true on 2026-12-07 and is **superseded**:
+> G2 was built, run and **closed as a null result on 2026-12-14**. Tasks 1-10 of [the plan](../plans/2026-12-07-g2-recovery-data.md) are done: 1,200 episodes sealed (`eec00305…`), A4 trained (189,290 updates) and evaluated
+> against A1: disturbance 105/140 against 104 (+0.7 points [-7.9, +8.6], Holm 1.0), toppled `drop` recoveries 0/12 for both, nominal 128/142 for both, axes 1-4 unchanged; the primary criterion (E4) is **not met** and the
+> prediction missed (FAILURES #79). G2-h triggered; the user decided not to run the extra A1 seed (E6) and to claim nothing positive. Report: [GEN_G2_20261214.md](../../GEN_G2_20261214.md).
+> Still open: the demo (plan Task 11) and the extrapolation tier.
+
 **Date:** 2026-12-07. **Status: decisions G2-a..i made by the user 2026-12-03/07; the open questions answered 2026-12-07 (U1-U10 below); approved by the user 2026-12-07. Nothing of G2 is built.** Programme: [generalization programme](2026-11-06-generalization-programme-design.md)
 (G2's row: "G2 against G1 adds recovery episodes only"). Control and anchor: [the G1 report](../../GEN_G1_20261115.md). Motivation:
 [the G2 diagnosis](../../GEN_G2_DIAGNOSIS_20261207.md). Shape: [the G1 spec](2026-11-06-g1-randomized-data-design.md).

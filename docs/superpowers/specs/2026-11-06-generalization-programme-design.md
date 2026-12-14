@@ -4,7 +4,7 @@
 VLA inputs programme ([spec](2026-10-30-vla-inputs-programme-design.md)), whose arms A0–A3 are the starting policies. Inspired by
 GraspVLA ([paper](https://arxiv.org/abs/2505.03233), [project](https://pku-epic.github.io/GraspVLA-web/),
 [SynGrasp-1B](https://huggingface.co/datasets/vegebirrd/SynGrasp-1B)). **Status 2026-11-10: G0 is built and run** (A2 and A0 on the benchmark tier,
-no axis held, spatial 4/142; [report](../../GEN_G0_20261110.md)); G1-G3 are not built. **Update 2026-11-15: G1 is built, trained and evaluated** (A1 holds lighting, background and spatial, not distractors or disturbance; criterion met on 2 of 5 axes; [report](../../GEN_G1_20261115.md)). G2 is not started (its start condition holds); G3 is not built.
+no axis held, spatial 4/142; [report](../../GEN_G0_20261110.md)); G1-G3 are not built. **Update 2026-11-15: G1 is built, trained and evaluated** (A1 holds lighting, background and spatial, not distractors or disturbance; criterion met on 2 of 5 axes; [report](../../GEN_G1_20261115.md)). G2 was not started then (its start condition held). **Update 2026-12-14: G2 is built, trained and evaluated, and closed as a null result** (A4 = G1 plus 1,200 recovery episodes: disturbance 105/140 against A1's 104, +0.7 points [-7.9, +8.6], toppled recoveries 0/12 for both, nominal and axes 1-4 unchanged; primary criterion not met; the user decided not to run the extra A1 seed; [report](../../GEN_G2_20261214.md)). G3 is not built.
 
 ## Goal
 
@@ -68,7 +68,7 @@ completed rather than stopped; A5's R = 0.81 does not change this decision, whic
 |---|---|---|---|---|
 | **G0** | Which capabilities do our policies lack, and by how much? | a new frozen evaluator with five perturbation axes, paired with nominal; the shared randomization engine (test pools) | evaluation only: A0, A2 (and A3 descriptive) | [spec](2026-11-06-g0-generalization-benchmark-design.md) · [plan](../plans/2026-11-06-g0-generalization-benchmark.md) |
 | **G1** | Does a domain-randomized dataset give X-VLA capabilities 1–4 (and help 5)? | randomized collection (training pools, disjoint from G0's test pools where identity matters), X-VLA training with A2's inputs | collection is CPU; training ~30 h; G0 evaluation | [spec](2026-11-06-g1-randomized-data-design.md) · [plan](../plans/2026-11-06-g1-randomized-data.md) |
-| **G2** | Do recovery demonstrations (disturbance during collection, the expert re-targets or re-grasps) give closed-loop recovery beyond G1? | a recovering expert, disturbance injection, a G1-style dataset plus recovery episodes | training ~30 h; G0 evaluation | [spec](2026-12-07-g2-recovery-data-design.md) (approved 2026-12-07) |
+| **G2** | Do recovery demonstrations (disturbance during collection, the expert re-targets or re-grasps) give closed-loop recovery beyond G1? | a recovering expert, disturbance injection, a G1-style dataset plus recovery episodes | training ~30 h; G0 evaluation | [spec](2026-12-07-g2-recovery-data-design.md) (approved 2026-12-07); **outcome 2026-12-14: no, not detectably** (disturbance drop 15.0 against A1's 15.7, toppled recovered 0/12; [report](../../GEN_G2_20261214.md)) |
 | **G3** | Can a web-grounded model (pi0.5) generalize to object categories never trained on? | many CC-BY meshes, a grasp expert for arbitrary meshes, pi0.5 training (expert-only, VLM frozen; images and contract exist from M1) | training; G0 evaluation with a categories axis | own spec last; not strict |
 
 ```mermaid

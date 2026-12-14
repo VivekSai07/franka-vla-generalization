@@ -4,9 +4,12 @@
 
 A4 (G1 plus 1,200 recovery episodes, 189,290 updates) on G0's benchmark ([report](GEN_G2_20261214.md)): nominal 128/142 = A1's 128; disturbance 105/140 against A1's 104
 (+0.7 points [-7.9, +8.6], Holm p 1.0; own drop +15.0 against +15.7, not held); toppled `drop` targets recovered 0/12 (A1 0/12); recovered of fired 105/134 (A1 103/133);
-lighting, background, spatial unchanged and held; distractors A4 holds (A1 did not; +7.1 points, raw p 0.031, **Holm 0.154, not a claim**). **Primary criterion not met; the G2-h seed rule is triggered.**
+lighting, background, spatial unchanged and held; distractors A4 holds (A1 did not; +7.1 points, raw p 0.031, **Holm 0.154, not a claim**). **Primary criterion not met; the G2-h seed rule is triggered (and the user chose not to run the extra seed, below).**
 The prediction (disturbance drop 3-12, toppled recovered 3-9) missed, in the opposite direction from the earlier misses (FAILURES #79). Selection winner = the final checkpoint (139/144);
-chain 09:31-15:23 (selection 199 min, benchmark 148 min). Open, the user decides: an extra A1 seed (about 40 GPU hours), or a diagnosis of why the toppled re-grasp did not transfer.
+chain 09:31-15:23 (selection 199 min, benchmark 148 min). **Decided by the user 2026-12-14: the extra A1 seed (E6) is not run, and nothing positive is claimed for G2** (it would have cost about 28-30 GPU hours of training plus about 9 hours of evaluation);
+a diagnosis of why the toppled re-grasp did not transfer, the demo (plan Task 11), G3 and the extrapolation tier remain open and unscheduled. Training itself finished the same morning (09:29): 189,290 updates, 0.519 s/update, 28.0 h wall,
+one run without resume, checkpoints 1, 75,716, 113,574, 132,503, 151,432, 170,361, 189,290 (50 GB; free disk 68 GB, 92%). The G2 gate folders and the resume snapshots are being deleted at the user's instruction since training will not be resumed;
+the A4 checkpoints are being published to the private Hub repository `VivekSai07/xvla-franka-gen-g2-189290` ([HUGGING_FACE_ARTIFACTS.md](HUGGING_FACE_ARTIFACTS.md)). The branch `feat/g2-recovery` is not merged into `main` (the user decides).
 
 ## G2 collected and sealed, training launched - 2026-12-12
 
@@ -33,7 +36,7 @@ The frozen expert restarted from a lying pose grasps milk, can, bread (24/24 eac
 `move`: 8 of 15 touched without lifting, 6 closed without contact, 7 are milk. Distractors: of 18 failures attributable to the distractors, 6 lost in carry, 6 went
 to a distractor, 4 touched without a stable lift, 2 missed. G1's 46 expert rejections are 42 lemon grasps in 22 layouts. Held-out pairs on M0's tier: A1 78/96, A2 84/96
 (p = 0.31; milk → blue 31 vs 40, exploratory). The user answered the open questions the same day; the [G2 spec](superpowers/specs/2026-12-07-g2-recovery-data-design.md)
-is written with its prediction and awaits approval. Branch `feat/g2-recovery`, worktree `.worktrees/feat-g2`.
+is written with its prediction and awaits approval *(approved by the user the same day)*. Branch `feat/g2-recovery`, worktree `.worktrees/feat-g2`.
 
 ## G1 archive verified on Windows, intermediate checkpoints deleted - 2026-12-03
 
@@ -75,7 +78,7 @@ Chain finished 2026-11-13 21:49 (11 h 10 min, no failures). Selection winner 126
 130/142; **held on lighting, background, spatial; not on distractors (drop 9.2, upper bound 15.6) or disturbance (15.7)**; beats A2 on four axes (Holm); criterion "held and beats A2"
 met on lighting and spatial (3 of 5 at 101,520, background added); spatial 136/142 against 4/142; disturbance recovered 103/133 against 73/133; M0 nominal 511/573 against 523.
 Prediction R4: 10 of 15 ranges hit, 5 missed, all in A1's favour. Caveats: 0.89 epoch against A2's 5.0; spatial and lighting levels are inside the training ranges by design; one seed.
-G2's start condition holds (both disturbance levels fail the bar); not started. [Report](GEN_G1_20261115.md).
+G2's start condition holds (both disturbance levels fail the bar); not started *(superseded: G2 ran and closed as a null result on 2026-12-14, see the first entry)*. [Report](GEN_G1_20261115.md).
 
 ## G1 evaluation chain launched - 2026-11-13 (superseded by the entry above: the chain finished and the results are in)
 
