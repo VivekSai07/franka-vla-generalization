@@ -40,6 +40,23 @@ class LauncherTest(unittest.TestCase):
             self.assertIn(flag, command)
         self.assertNotIn("--network none", command)
 
+    def test_parity_dry_run_runs_in_the_foreground_without_a_port(self):
+        result = self.run_script("", "parity", "1,20,6", "--extra", "x", LIVE_GUI_NO_RUN="1")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        command = result.stdout
+        for flag in ("run --rm", "--read-only", ":/ckpt:ro", "outputs/live_gui:/out:rw", "outputs/gen_g0:/vla/outputs/gen_g0:ro",
+                     "CUBLAS_WORKSPACE_CONFIG=:4096:8", "OMP_NUM_THREADS=7", "MKL_NUM_THREADS=7", "LP_NUM_THREADS=7",
+                     "--runtime nvidia", "--gpus all", "--cpuset-cpus 0-6",
+                     "-m experiments.live_gui.parity --ordinals 1,20,6 --out /out/parity --extra x"):
+            self.assertIn(flag, command)
+        for absent in ("-p ", " -d ", "--name"):
+            self.assertNotIn(absent, command)
+
+    def test_parity_refuses_when_a_gpu_process_runs(self):
+        result = self.run_script("12345, python\n", "parity", "1,20,6", LIVE_GUI_NO_RUN="1")
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertNotIn("docker run", result.stdout)
+
     def test_force_overrides_the_gpu_refusal(self):
         result = self.run_script("12345, python\n", "start", LIVE_GUI_NO_RUN="1", LIVE_GUI_FORCE="1")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

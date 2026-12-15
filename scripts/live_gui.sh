@@ -7,6 +7,10 @@
 #                                               starts the detached container `live-gui` and waits until the app answers
 #   WT=<worktree> scripts/live_gui.sh status    the container and its last 20 log lines
 #   WT=<worktree> scripts/live_gui.sh stop      docker stop live-gui
+#   WT=<worktree> scripts/live_gui.sh parity <ordinals> [args...]
+#                                               the GPU acceptance gate (experiments/live_gui/parity.py): replays the G0
+#                                               benchmark ordinals (comma-separated) and compares them with A4's recordings;
+#                                               foreground, --rm, no port, same refusal as start; writes /out/parity
 #
 # Episodes are written to $MAIN/outputs/live_gui (mounted at /out). LIVE_GUI_NO_RUN=1 prints the docker command instead of
 # running it (no directory is created, nothing is polled). The mounts and environment are those of scripts/gen_g2_eval.sh.
@@ -86,9 +90,20 @@ start() {
   echo "live GUI ready: http://127.0.0.1:$PORT"
 }
 
-cmd="${1:?command: start | status | stop}"; shift
+parity() {
+  local ordinals="${1:?parity needs the ordinals, comma-separated}"; shift
+  gpu_free
+  docker_args
+  local cmd=(run --rm "${ARGS[@]}" "$ROB" -m experiments.live_gui.parity --ordinals "$ordinals" --out /out/parity "$@")
+  if no_run; then echo docker "${cmd[@]}"; return 0; fi
+  mountpoints
+  "${DOCKER_CMD[@]}" "${cmd[@]}"
+}
+
+cmd="${1:?command: start | status | stop | parity}"; shift
 case "$cmd" in
   start)  start ;;
+  parity) parity "$@" ;;
   stop)   "${DOCKER_CMD[@]}" stop "$NAME" ;;
   status)
     "${DOCKER_CMD[@]}" ps -a --filter "name=^$NAME\$"

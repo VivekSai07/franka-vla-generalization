@@ -61,8 +61,32 @@ It publishes the app on `127.0.0.1:${PORT:-8765}` only. From Windows, forward po
 
 `start` refuses (exit 2, naming the processes) while `nvidia-smi` lists any GPU compute process, so it never shares the GPU with a
 training or evaluation run; `LIVE_GUI_FORCE=1` overrides that. A stopped `live-gui` container is kept for `status` and removed by the
-next `start`. `LIVE_GUI_NO_RUN=1` prints the docker command instead of running it. `docker_args` in the script holds the shared
-flags, for later subcommands.
+next `start`. `LIVE_GUI_NO_RUN=1` prints the docker command instead of running it. `docker_args` in the script holds the flags
+shared by `start` and `parity`.
+
+## Parity gate (`parity.py`)
+
+The GPU acceptance gate: the GUI's loop with the real policy must reproduce A4's recorded G0 benchmark episodes bit for bit, so the
+demo shows the evaluated policy. `WT=$PWD scripts/live_gui.sh parity 1,20,6` runs `python -m experiments.live_gui.parity
+--ordinals 1,20,6 --out /out/parity` in the foreground (`--rm`, no port, the same flags as `start`, the same GPU refusal). It runs
+the trials as the G0 worker did (`gen_eval.evaluate.worker`/`default_runner`): `app.determinism()` first, one
+`LivePolicy(REGISTRY["g2_189290"])` loaded once, `gen_eval.scenes.restore`, a 512×512 `mujoco.Renderer`, `session.run_episode`
+with no hooks and the disturbance on. Each episode is compared with its recording under
+`outputs/gen_g0/g0_20261109/arms/A4/benchmark/step_189290/`: `outcome`, `task_success`, `ticks`, `cause` equal, and every
+`trace.npz` key byte-equal (keys, dtypes, shapes, bytes; a mismatch names the first differing key and tick). It writes
+`outputs/live_gui/parity/parity.json` (with the process setup: thread env, CPU affinity, torch threads, deterministic algorithms)
+and exits 0 only if every ordinal is equal.
+
+Ordinals, by the plan's rule, from `g0_index` and the recorded `episode.json`:
+- **1**: the lowest-ordinal recorded success (nominal; 344 ticks);
+- **20**: the lowest-ordinal recorded failure (lighting / low_angle, `timeout`, `dropped_outside`, 900 ticks);
+- **6**: the lowest-ordinal `disturbance` trial with `disturbance_fired` true (`drop`, fired at tick 167, success at 477 ticks).
+
+**parity: 3/3 bit-equal on 2026-12-15 (ordinals 1, 20, 6)**, run twice (identical verdicts; 51 s, 147 s and 77 s per episode on
+the RTX 6000 Ada, threads 7, cpuset 0-6). In the recording, the benchmark ran in 6 workers (`protocol.shard_trials`): ordinals 1 and 6
+were the first trials of shards 0 and 5, ordinal 20 the fourth of shard 4 (after 5, 10, 15). Here they ran in the order 1, 20, 6
+in one process, so ordinals 20 and 6 followed different trials than when recorded: a previous trial's adapter state did not reach
+the trace in these three. The gate covers these three trials only.
 
 ## Imported read-only
 
