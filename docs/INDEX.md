@@ -15,6 +15,7 @@ Kept current; read these first.
 | [BENCHMARK_STATUS.md](BENCHMARK_STATUS.md) | chronological status log, newest first |
 | [../DATASET_DESIGN.md](../DATASET_DESIGN.md) | v1 failure analysis, v2 design rationale |
 | [../.ua/](../.ua/) | generated code graph of `main` (navigation only); rules and viewer command in [`using-the-code-graph`](../.github/skills/using-the-code-graph/SKILL.md) |
+| [../experiments/live_gui/README.md](../experiments/live_gui/README.md) | live GUI: a browser viewer for the G2 policy in the props scene (not an evaluation); launch, labels, parity gate, adding a policy. Spec: [live GUI design](superpowers/specs/2026-12-15-live-gui-testing-design.md); plan: [live GUI plan](superpowers/plans/2026-12-15-live-gui-testing.md) |
 
 ## Naming convention
 

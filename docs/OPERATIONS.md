@@ -330,6 +330,25 @@ Do not treat "launched" as "will report". A run has failed silently for 47 minut
 
 ---
 
+## Live GUI
+
+A browser viewer for the G2 policy (A4, X-VLA checkpoint 189,290) in the props scene; not an evaluation, nothing it shows is a
+result. Package and details: [experiments/live_gui/README.md](../experiments/live_gui/README.md).
+
+```bash
+WT=$PWD scripts/live_gui.sh start|status|stop     # from the worktree holding experiments/live_gui
+WT=$PWD scripts/live_gui.sh parity 1,20,6         # the GPU parity gate against A4's recorded G0 episodes
+```
+
+- Container `live-gui`, the robosuite image (`sha256:54d861aa…ccf27e`) with the GPU, published on `127.0.0.1:8765` only. From
+  Windows: VS Code **Ports** tab → forward 8765 → http://localhost:8765.
+- `start` and `parity` refuse (exit 2) while `nvidia-smi` lists any GPU compute process, so the GUI never shares the GPU with a
+  training or evaluation run. `LIVE_GUI_FORCE=1` overrides that; use it only when you know what holds the GPU.
+- **Stop it after a demo** (`scripts/live_gui.sh stop`): it holds the GPU while it runs.
+- Episodes go to `outputs/live_gui/<session>/`.
+
+---
+
 ## Storage
 
 | item | cost |

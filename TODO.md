@@ -2,11 +2,15 @@
 
 ## Where things stand (2026-12-14)
 
-- **Live GUI testing (user, 2026-12-15): design written, awaiting approval.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
+- **Live GUI testing (user, 2026-12-15): built and verified 2026-12-15.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
   up a G0 benchmark trial or a fresh G1-style random scene, takes instructions, and streams the live rollout. It is a viewer, not an evaluator, and
-  claims nothing. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`), [spec](docs/superpowers/specs/2026-12-15-live-gui-testing-design.md).
-  Free text: **level 1** (raw text to the policy, labelled untrained wording) in v1; **level 2** (translate free text into the training template
-  with a small LM or rules) later; hand-built layouts in v2.
+  claims nothing. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`), [spec](docs/superpowers/specs/2026-12-15-live-gui-testing-design.md),
+  [package README](experiments/live_gui/README.md). Parity gate 3/3 bit-equal against A4's recorded G0 episodes (ordinals 1, 20, 6), and a live
+  browser check (G0 trial, a mid-episode instruction change, raw text). Launch: `WT=$PWD scripts/live_gui.sh start` from the worktree, forward
+  port 8765 in VS Code, open http://localhost:8765; `scripts/live_gui.sh stop` after a demo (it holds the GPU). Free text: **level 1** (raw text to
+  the policy, labelled untrained wording) is in. Next: **level 2** (translate free text into the training template with a small LM or rules);
+  **v2** hand-built layouts; more policies from the user's Hugging Face (X-VLA checkpoints that run in the robosuite image; pi0.5 needs the
+  policy-server split).
   - **Future experiment, level 3: language robustness by retraining.** Every policy so far saw one instruction template
     (`put the {obj} in the {bin} bin`). Training on paraphrased instructions is the only way the policy itself, rather than a front-end, would
     understand varied wording. It would be a new axis, with paraphrase augmentation of a sealed dataset or new collection, training at matched

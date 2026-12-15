@@ -56,13 +56,44 @@ WT=$PWD scripts/live_gui.sh stop     # docker stop live-gui
 The container runs the robosuite image with `--runtime nvidia --gpus all`, the mounts and environment of `scripts/gen_g2_eval.sh`
 (`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `CUBLAS_WORKSPACE_CONFIG=:4096:8`, `OMP/MKL/LP_NUM_THREADS=7`, pinned to `CPUSET`,
 default `0-6`, like one G0 worker), plus `outputs/gen_g0` read-only and `$MAIN/outputs/live_gui` (created if missing) at `/out`.
-It publishes the app on `127.0.0.1:${PORT:-8765}` only. From Windows, forward port 8765 in VS Code (Ports panel, "Forward a Port",
-8765) and open `http://localhost:8765`.
+It publishes the app on `127.0.0.1:${PORT:-8765}` only. From Windows, through the VS Code remote session on the GPU host: open the
+**Ports** tab, "Forward a Port", enter 8765, then open http://localhost:8765 in the Windows browser.
 
 `start` refuses (exit 2, naming the processes) while `nvidia-smi` lists any GPU compute process, so it never shares the GPU with a
 training or evaluation run; `LIVE_GUI_FORCE=1` overrides that. A stopped `live-gui` container is kept for `status` and removed by the
 next `start`. `LIVE_GUI_NO_RUN=1` prints the docker command instead of running it. `docker_args` in the script holds the flags
-shared by `start` and `parity`.
+shared by `start` and `parity`. **Stop it after a demo** (`scripts/live_gui.sh stop`): the loaded policy holds the GPU, and while it
+runs no training or evaluation should start.
+
+## Using the page
+
+**Labels.**
+- **"untrained wording"**: the instruction was sent as raw text, unchanged. Every policy here was trained on one template
+  (`put the {object} in the {bin} bin`), so whatever it does with other wording says nothing about language understanding. Raw
+  episodes still need an object and bin to judge success against ("judge against", from the objects in the scene); the read-out is
+  judged against that choice, not against the text.
+- **"training-distribution look · unverified layout"**: a random scene. Its textures, lighting and distractors come from G1's
+  training pools, so it looks like training data, but the layout is new and was never run by the scripted expert. A failure there may be
+  the layout's fault.
+- **"held out"**: one of the two object/bin pairs never collected in P2 (milk → blue, bread → orange, `HELD_OUT_PAIRS`). Marked in the
+  bin dropdown and the G0 trial list.
+- **The footer**, "Live viewer — not an evaluation. Numbers here are anecdotes.", and the page title: nothing shown here is a
+  measurement. Success counts from the GUI never go into `docs/RESULTS.md` or any report.
+
+**Starting.** Load a G0 trial or a random scene, then Start. Start with the trial's own object, bin and template runs the trial
+exactly as the benchmark did (its disturbance included, `disturb: true`). Any other first instruction runs from the restored
+scene with the disturbance off (`disturb: false`). Restart restores the scene and runs its own trial.
+
+**Continuations.** The instruction never changes inside an episode. Sending a new instruction mid-episode stops the running one
+(saved with outcome `interrupted`) and starts a new episode from the physical state the robot is in, judged against the new object and
+bin, with `parent` set to the stopped episode's folder and the disturbance off. Sending one after an episode has ended does the
+same, from where that episode left the scene. Each continuation clears the policy's action queue, so the new text takes effect on the
+next tick.
+
+**Where episodes go.** On the host, `$MAIN/outputs/live_gui/<session>/<NNN>/` (`cameras.mp4`, `trace.npz`, `episode.json`), with
+`<session>` the time of the first episode (`YYYYMMDD_HHMMSS`) and `NNN` counting from `000`. Every instruction used is appended to
+`<session>/instructions.jsonl`. `episode.json` carries `outcome`, `ticks`, `cause`, `parent`, `disturb`, `instruction_mode`
+(`template` or `raw`) and `judged_against`.
 
 ## Parity gate (`parity.py`)
 
@@ -87,6 +118,40 @@ the RTX 6000 Ada, threads 7, cpuset 0-6). In the recording, the benchmark ran in
 were the first trials of shards 0 and 5, ordinal 20 the fourth of shard 4 (after 5, 10, 15). Here they ran in the order 1, 20, 6
 in one process, so ordinals 20 and 6 followed different trials than when recorded: a previous trial's adapter state did not reach
 the trace in these three. The gate covers these three trials only.
+
+## Live browser check (2026-12-15)
+
+Driven from a browser with Playwright (headless Chromium) against the running container, session
+`outputs/live_gui/20261215_123303`:
+- **G0 trial #1**, started from the page, ran to success in 344 ticks (folder `003`), and its `trace.npz` is byte-equal to A4's
+  recording (all 12 keys). About 0.08 s per tick in the live GUI.
+- **Random scene, seed 1**, template "put the lemon in the orange bin". A mid-episode switch to "put the can in the orange bin" gave
+  episode `000` `interrupted` and `001` with `parent` `000` and `disturb` false. Then the raw text "grab the lemon and drop it in the
+  orange box" gave episode `002`, `instruction_mode` raw, labelled "untrained wording". `instructions.jsonl` has 4 lines.
+
+These are anecdotes from a viewer, not results. Nothing from them goes into `docs/RESULTS.md`.
+
+## Adding a policy
+
+Add a `PolicySpec` to `REGISTRY` in `policies.py`: a `key`, a `label` for the dropdown, the `checkpoint` path as the container sees
+it, the `adapter` (`module:Class`) and a `description`. The adapter brings the state builder: `XVLAG2Adapter(checkpoint,
+state_builder=state_g2)`, so a checkpoint trained on another state needs an adapter (or adapter subclass) whose state builder
+matches its training. The container mounts `$CK` (default `outputs/train/xvla_g2_recovery_v1/checkpoints`) at `/ckpt`; a checkpoint
+elsewhere needs its own read-only mount in `docker_args` of `scripts/live_gui.sh`. The raw path (`LivePolicy.act_raw`) uses the
+adapter's `pre`, `post` and `policy`, so it fits X-VLA adapters built like the G2 one.
+
+Only X-VLA checkpoints that run in the robosuite image fit this way. pi0.5 (M1) needs its own images, so it would need the
+policy-server split, approach B in the spec. The parity gate (`parity.py`) is written for `g2_189290` and A4's recordings; a new
+policy is not shown to match its evaluation until a gate like it passes for that policy.
+
+## Known limits
+
+- A second instruction sent while one is still pending (the running episode has not yet stopped) replaces the first without
+  notice.
+- `start` checks the GPU before it checks for a running `live-gui`, so when the GUI is already up it reports a busy GPU (the GUI's own
+  process) rather than "already running".
+- Random scenes are not checked by the scripted expert (hence "unverified layout").
+- Level 2 (translating free text into the template) is a disabled slot on the page; hand-built layouts are v2.
 
 ## Imported read-only
 
