@@ -2,6 +2,20 @@
 
 ## Where things stand (2026-12-14)
 
+- **Live GUI testing (user, 2026-12-15): built 2026-12-15, parity 3/3, live check in headless Chromium on the GPU host; acceptance 4 (Windows browser through VS Code port forwarding) open, for the user to do.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
+  up a G0 benchmark trial or a fresh G1-style random scene, takes instructions, and streams the live rollout. It is a viewer, not an evaluator, and
+  claims nothing. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`), [spec](docs/superpowers/specs/2026-12-15-live-gui-testing-design.md),
+  [package README](experiments/live_gui/README.md). Parity gate 3/3 bit-equal against A4's recorded G0 episodes (ordinals 1, 20, 6), and a live
+  browser check (G0 trial, a mid-episode instruction change, raw text). Launch: `WT=$PWD scripts/live_gui.sh start` from the worktree, forward
+  port 8765 in VS Code, open http://localhost:8765; `scripts/live_gui.sh stop` after a demo (it holds the GPU). Free text: **level 1** (raw text to
+  the policy, labelled untrained wording) is in. Next: **level 2** (translate free text into the training template with a small LM or rules);
+  **v2** hand-built layouts; more policies from the user's Hugging Face (X-VLA checkpoints that run in the robosuite image; pi0.5 needs the
+  policy-server split).
+  - **Future experiment, level 3: language robustness by retraining.** Every policy so far saw one instruction template
+    (`put the {obj} in the {bin} bin`). Training on paraphrased instructions is the only way the policy itself, rather than a front-end, would
+    understand varied wording. It would be a new axis, with paraphrase augmentation of a sealed dataset or new collection, training at matched
+    exposure, and a held-out-paraphrase evaluation against the same checkpoint on templated text. Not started; the user decides.
+
 - **G2 (recovery data) is CLOSED, 2026-12-14: a null result.** Approved by the user 2026-12-07 with the recommended defaults (start: [the G2 handoff](docs/HANDOFF_G2_20261207.md), superseded by [the G2 report](docs/GEN_G2_20261214.md)):
   diagnose A1's existing failures (CPU), then the spec and prediction, the recovering expert and its gate, collection, training at matched exposure,
   evaluation against A1 on G0's benchmark. **Open now, the user decides (nothing is scheduled):** a cause analysis of the 0/12 toppled recoveries; G3 (categories, pi0.5) or the extrapolation tier (A1 only; a separate spec); **the demo (plan Task 11) is still to be designed with the user**; merging `feat/g2-recovery` into `main` (not merged: the user decides). **Decided 2026-12-14: the extra A1 seed (E6) is NOT run** and no positive claim is made for G2. **Disk (2026-12-14): 68 GB free (92%) before the user's deletions** of G2's two gate folders (`xvla_g2_recovery_v1_preflight`, `_resumeproof`, 23 GB each) and the training resume snapshots (20 GB; see OPERATIONS.md); re-measure before every long run.
