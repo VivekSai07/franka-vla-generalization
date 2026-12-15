@@ -26,6 +26,23 @@ With no hooks it is the evaluator bit for bit: every trace array and every episo
 and a `drop` trial by `tests/test_session.py`. `continuation(...)` makes a new episode from the current physical state, judged
 against a new object and bin (the object put first in `names`, seed = parent seed + index); continuations never disturb.
 
+## Controller and web app (`controller.py`, `app.py`, `static/index.html`)
+
+`Controller` owns at most one worker thread, started under a lock and only while none is busy: a second Start is an `error` event,
+and an instruction given mid-episode is handed to the running worker, which stops the episode (saved as `interrupted`) and runs
+the continuation itself (`parent` = the stopped episode's folder). So only one thread ever steps the scene, which also keeps
+`policies.raw_instruction` (a module-global rebind) safe. The renderer (OSMesa, 512×512) is opened inside the worker thread. Start
+with the trial's own object, bin and template text runs the trial exactly (`disturb: true` in `episode.json`); any other first
+instruction, and every continuation, is `session.continuation(...)` with the disturbance off (`disturb: false`). Restart restores
+the scene and runs its own trial. Raw text is recorded stripped, as the model sees it. Episodes go to `<out>/<session>/<NNN>/`,
+and every instruction used to `<out>/<session>/instructions.jsonl`. The policy (`g2_189290` by default) is loaded on the first
+Start or Load, never at import; loading another closes the previous one first. The displayed s/tick excludes paused time.
+
+`app.py` serves the page, `/api/policies`, `/api/g0` (filter by axis, level, object, bin, outcome), `/api/g0/<ordinal>/video`
+and `/ws` (commands in as JSON; events out as JSON, frames as a `frame` JSON message followed by the JPEG). Each viewer has its
+own sender, which reads the latest frame at most every 33 ms; a closed or failing socket ends only its own connection.
+`main()` applies the G0 worker's determinism settings (`determinism()`) before anything loads.
+
 ## Launch
 
 To be filled by the launcher task.

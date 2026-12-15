@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live GUI · viewer, not an evaluation</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #1d1f23; color: #e4e4e4; font-size: 14px; }
+  main { display: grid; grid-template-columns: 330px 1fr 300px; gap: 12px; padding: 12px; }
+  section { background: #26292f; border-radius: 6px; padding: 10px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #9aa4b2; margin: 12px 0 6px; }
+  h2:first-child { margin-top: 0; }
+  select, input, textarea, button { font: inherit; background: #31353c; color: #e4e4e4; border: 1px solid #454a53; border-radius: 4px; padding: 3px 5px; }
+  textarea { width: 100%; box-sizing: border-box; }
+  button { cursor: pointer; margin: 2px 2px 2px 0; }
+  button:hover { background: #3c414a; }
+  .row { margin: 4px 0; }
+  .muted { color: #9aa4b2; font-size: 12px; }
+  .badge { display: inline-block; background: #6b4f1d; color: #ffe0a3; border-radius: 3px; padding: 1px 6px; font-size: 12px; }
+  .badge.raw { background: #6b1d3a; color: #ffc2d6; }
+  #trials { width: 100%; }
+  #live { width: 100%; max-width: 1024px; aspect-ratio: 2 / 1; background: #000; display: block; }
+  #cams { display: flex; justify-content: space-around; max-width: 1024px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; }
+  dt { color: #9aa4b2; } dd { margin: 0; }
+  #log { height: 160px; overflow-y: auto; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
+  #log .error { color: #ff8f8f; }
+  video { width: 100%; }
+  footer { text-align: center; padding: 8px; color: #ffcf7a; border-top: 1px solid #454a53; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+<section id="left">
+  <h2>Policy</h2>
+  <div class="row"><select id="policy"></select> <button id="loadPolicy">Load</button></div>
+  <div class="muted" id="policyState">no policy loaded (the default loads on the first Start)</div>
+
+  <h2>Scene</h2>
+  <div class="row">
+    <label><input type="radio" name="source" value="g0" checked> G0 trial</label>
+    <label><input type="radio" name="source" value="random"> random</label>
+  </div>
+  <div id="g0Box">
+    <div class="row">
+      axis <select id="fAxis"><option value="">any</option></select>
+      level <select id="fLevel"><option value="">any</option></select>
+    </div>
+    <div class="row">
+      object <select id="fObject"><option value="">any</option></select>
+      outcome <select id="fOutcome"><option value="">any</option><option>success</option><option>failure</option></select>
+    </div>
+    <select id="trials" size="10"></select>
+    <div class="row"><button id="loadG0">Load trial</button> <span class="muted" id="trialCount"></span></div>
+  </div>
+  <div id="randomBox" class="hidden">
+    <div class="row">seed <input id="seed" type="number" value="0" style="width:8em"> <button id="draw">Draw</button></div>
+    <div class="row"><span class="badge">training-distribution look · unverified layout</span></div>
+  </div>
+  <div class="muted" id="sceneLabel">no scene loaded</div>
+
+  <h2>Instruction</h2>
+  <div class="row"><label><input type="radio" name="mode" value="template" checked> template</label>
+    <select id="tObject"></select> <select id="tBin"></select></div>
+  <div class="row"><label><input type="radio" name="mode" value="raw"> raw</label>
+    <span class="badge raw">untrained wording</span></div>
+  <textarea id="rawText" rows="2" placeholder="free text, sent to the policy unchanged"></textarea>
+  <div class="row muted">judge against <select id="rObject"></select> <select id="rBin"></select></div>
+  <div class="row"><label class="muted"><input type="radio" name="mode" value="translate" disabled> translate (later)</label></div>
+
+  <h2>Controls</h2>
+  <div>
+    <button id="start">Start</button><button id="pause">Pause</button><button id="resume">Resume</button>
+    <button id="restart">Restart</button><button id="stop">Stop</button>
+  </div>
+  <div><button id="send">Send instruction</button></div>
+</section>
+
+<section id="centre">
+  <div class="muted" id="centreLabel"></div>
+  <img id="live" alt="live cameras">
+  <div id="cams" class="muted"><span>front_cam</span><span>gripper_cam</span></div>
+</section>
+
+<section id="right">
+  <h2>Live</h2>
+  <dl>
+    <dt>state</dt><dd id="rState">idle</dd>
+    <dt>tick</dt><dd id="rTick">–</dd>
+    <dt>sim</dt><dd id="rSim">–</dd>
+    <dt>wall</dt><dd id="rWall">–</dd>
+    <dt>gripper</dt><dd id="rGripper">–</dd>
+    <dt>streak</dt><dd id="rStreak">–</dd>
+    <dt>instr.</dt><dd id="rInstr">–</dd>
+    <dt>judged</dt><dd id="rJudged">–</dd>
+    <dt>episode</dt><dd id="rEpisode">–</dd>
+  </dl>
+  <div id="rMode"></div>
+  <h2>Last episode</h2>
+  <div id="lastEpisode" class="muted">–</div>
+  <div id="recordedBox" class="hidden">
+    <h2>Recorded (G0)</h2>
+    <div id="recorded" class="muted"></div>
+    <video id="recordedVideo" controls muted></video>
+  </div>
+  <h2>Events</h2>
+  <div id="log"></div>
+</section>
+</main>
+<footer>Live viewer — not an evaluation. Numbers here are anecdotes.</footer>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const HELD_OUT_NOTE = "held out";
+let socket = null, scene = null, liveUrl = null, heldOut = [["milk", "blue"], ["bread", "orange"]];
+
+function log(text, cls) {
+  const line = document.createElement("div");
+  line.textContent = new Date().toLocaleTimeString() + "  " + text;
+  if (cls) line.className = cls;
+  $("log").prepend(line);
+}
+function send(message) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) { log("not connected", "error"); return; }
+  socket.send(JSON.stringify(message));
+}
+function fill(select, values, labels) {
+  const previous = select.value;
+  select.innerHTML = "";
+  values.forEach((v, i) => { const o = document.createElement("option"); o.value = v; o.textContent = labels ? labels[i] : v; select.appendChild(o); });
+  if (values.includes(previous)) select.value = previous;
+}
+function isHeldOut(obj, bin) { return heldOut.some(([o, b]) => o === obj && b === bin); }
+function fillBins(objSelect, binSelect) {
+  const bins = scene ? scene.bins : [];
+  fill(binSelect, bins, bins.map((b) => isHeldOut(objSelect.value, b) ? `${b} (${HELD_OUT_NOTE})` : b));
+}
+function mode() { return document.querySelector("input[name=mode]:checked").value; }
+function instruction() {
+  if (mode() === "raw") return { mode: "raw", object: $("rObject").value, bin: $("rBin").value, text: $("rawText").value };
+  return { mode: "template", object: $("tObject").value, bin: $("tBin").value };
+}
+
+// ---- policies and the G0 browser
+async function loadPolicies() {
+  const policies = await (await fetch("/api/policies")).json();
+  fill($("policy"), policies.map((p) => p.key), policies.map((p) => p.label + (p.loaded ? " (loaded)" : "")));
+}
+let allTrials = [];
+async function loadTrials() {
+  const params = new URLSearchParams();
+  for (const [key, id] of [["axis", "fAxis"], ["level", "fLevel"], ["object", "fObject"], ["outcome", "fOutcome"]])
+    if ($(id).value) params.set(key, $(id).value);
+  const rows = await (await fetch("/api/g0?" + params)).json();
+  fill($("trials"), rows.map((r) => String(r.ordinal)), rows.map((r) =>
+    `#${String(r.ordinal).padStart(4, "0")} ${r.axis}/${r.level} ${r.object}→${r.bin}` +
+    `${isHeldOut(r.object, r.bin) ? " (" + HELD_OUT_NOTE + ")" : ""} · ${r.task_success ? "success" : r.cause}, ${r.ticks} ticks`));
+  $("trialCount").textContent = `${rows.length} trials`;
+}
+async function initTrials() {
+  try {
+    allTrials = await (await fetch("/api/g0")).json();
+  } catch (e) { log("G0 index unavailable: " + e, "error"); return; }
+  const distinct = (key) => [...new Set(allTrials.map((r) => String(r[key])))].sort();
+  fill($("fAxis"), [""].concat(distinct("axis")), ["any"].concat(distinct("axis")));
+  fill($("fObject"), [""].concat(distinct("object")), ["any"].concat(distinct("object")));
+  updateLevels();
+  await loadTrials();
+}
+function updateLevels() {
+  const axis = $("fAxis").value;
+  const levels = [...new Set(allTrials.filter((r) => !axis || r.axis === axis).map((r) => String(r.level)))].sort();
+  fill($("fLevel"), [""].concat(levels), ["any"].concat(levels));
+}
+
+// ---- events from the controller
+function showScene(s) {
+  scene = s;
+  heldOut = s.held_out || heldOut;
+  const objects = s.objects, label = s.label;
+  $("sceneLabel").textContent = label;
+  $("centreLabel").textContent = label;
+  fill($("tObject"), objects); fill($("rObject"), objects);
+  $("tObject").value = s.object; $("rObject").value = s.object;
+  fillBins($("tObject"), $("tBin")); fillBins($("rObject"), $("rBin"));
+  $("tBin").value = s.bin; $("rBin").value = s.bin;
+  if (s.source === "random") $("seed").value = s.seed_used;
+  if (s.source === "g0" && s.recorded) {
+    const r = s.recorded;
+    $("recorded").textContent = `A4 recorded: ${r.task_success ? "success" : r.cause} (${r.outcome}), ${r.ticks} ticks` +
+      (r.disturbance_fired ? `, disturbance at tick ${r.disturbance_tick}` : "");
+    $("recordedVideo").src = `/api/g0/${s.ordinal}/video`;
+    $("recordedBox").classList.remove("hidden");
+  } else {
+    $("recordedBox").classList.add("hidden");
+    $("recordedVideo").removeAttribute("src");
+  }
+}
+function showFrame(f) {
+  $("rTick").textContent = `${f.tick} / ${f.max_ticks}`;
+  $("rSim").textContent = `${f.sim_seconds.toFixed(2)} s`;
+  $("rWall").textContent = f.wall_seconds_per_tick == null ? "–" : `${f.wall_seconds_per_tick.toFixed(3)} s/tick`;
+  $("rGripper").textContent = f.gripper_open == null ? "–" : (f.gripper_open ? "open" : "closed");
+  $("rStreak").textContent = `${f.streak} / ${f.streak_needed}`;
+  $("rInstr").textContent = f.instruction;
+  $("rJudged").textContent = f.judged_against.join(" → ");
+  $("rEpisode").textContent = f.episode;
+  $("rMode").innerHTML = f.mode === "raw" ? '<span class="badge raw">untrained wording</span>' : "";
+}
+function onEvent(e) {
+  switch (e.type) {
+    case "frame": showFrame(e); return;
+    case "scene": showScene(e); log(`scene: ${e.label}`); return;
+    case "policy": $("policyState").textContent = `${e.label}: ${e.state}`; log(`policy ${e.key} ${e.state}`); loadPolicies(); return;
+    case "status":
+      $("rState").textContent = e.state;
+      if (e.scene) showScene(e.scene);
+      if (e.policy) $("policyState").textContent = `${e.policy}: loaded`;
+      if (e.state === "running" && e.instruction) log(`episode ${e.episode}: "${e.instruction}"` + (e.parent ? ` (continues ${e.parent})` : ""));
+      return;
+    case "episode_end":
+      $("lastEpisode").textContent = `${e.folder}: ${e.outcome}, ${e.cause}, ${e.ticks} ticks · judged against ${e.judged_against.join(" → ")}`;
+      log(`episode ${e.folder} ended: ${e.outcome} (${e.cause}, ${e.ticks} ticks)`);
+      return;
+    case "error": log("error: " + e.message, "error"); return;
+    default: log(JSON.stringify(e));
+  }
+}
+function connect() {
+  socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  socket.binaryType = "blob";
+  socket.onopen = () => log("connected");
+  socket.onmessage = (m) => {
+    if (typeof m.data === "string") { onEvent(JSON.parse(m.data)); return; }
+    const url = URL.createObjectURL(m.data);
+    $("live").src = url;
+    if (liveUrl) URL.revokeObjectURL(liveUrl);
+    liveUrl = url;
+  };
+  socket.onclose = () => { log("disconnected; retrying", "error"); setTimeout(connect, 1000); };
+}
+
+// ---- wiring
+document.querySelectorAll("input[name=source]").forEach((r) => r.onchange = () => {
+  const g0 = document.querySelector("input[name=source]:checked").value === "g0";
+  $("g0Box").classList.toggle("hidden", !g0); $("randomBox").classList.toggle("hidden", g0);
+});
+for (const id of ["fLevel", "fObject", "fOutcome"]) $(id).onchange = loadTrials;
+$("fAxis").onchange = () => { updateLevels(); loadTrials(); };
+$("tObject").onchange = () => fillBins($("tObject"), $("tBin"));
+$("rObject").onchange = () => fillBins($("rObject"), $("rBin"));
+$("loadPolicy").onclick = () => send({ cmd: "load_policy", key: $("policy").value });
+$("loadG0").onclick = () => { if ($("trials").value) send({ cmd: "load_g0", ordinal: Number($("trials").value) }); };
+$("draw").onclick = () => send({ cmd: "load_random", seed: Number($("seed").value) });
+$("start").onclick = () => send({ cmd: "start", ...instruction() });
+$("send").onclick = () => send({ cmd: "instruct", ...instruction() });
+for (const cmd of ["pause", "resume", "restart", "stop"]) $(cmd).onclick = () => send({ cmd });
+
+loadPolicies();
+initTrials();
+connect();
+</script>
+</body>
+</html>
