@@ -45,7 +45,24 @@ own sender, which reads the latest frame at most every 33 ms; a closed or failin
 
 ## Launch
 
-To be filled by the launcher task.
+`scripts/live_gui.sh`, from the worktree that holds this package (mounted read-only; do not switch it while the container runs):
+
+```bash
+WT=$PWD scripts/live_gui.sh start    # detached container `live-gui`, waits (up to 300 s) for /api/policies, prints the URL
+WT=$PWD scripts/live_gui.sh status   # docker ps for `live-gui` plus its last 20 log lines
+WT=$PWD scripts/live_gui.sh stop     # docker stop live-gui
+```
+
+The container runs the robosuite image with `--runtime nvidia --gpus all`, the mounts and environment of `scripts/gen_g2_eval.sh`
+(`HF_HUB_OFFLINE`, `TRANSFORMERS_OFFLINE`, `CUBLAS_WORKSPACE_CONFIG=:4096:8`, `OMP/MKL/LP_NUM_THREADS=7`, pinned to `CPUSET`,
+default `0-6`, like one G0 worker), plus `outputs/gen_g0` read-only and `$MAIN/outputs/live_gui` (created if missing) at `/out`.
+It publishes the app on `127.0.0.1:${PORT:-8765}` only. From Windows, forward port 8765 in VS Code (Ports panel, "Forward a Port",
+8765) and open `http://localhost:8765`.
+
+`start` refuses (exit 2, naming the processes) while `nvidia-smi` lists any GPU compute process, so it never shares the GPU with a
+training or evaluation run; `LIVE_GUI_FORCE=1` overrides that. A stopped `live-gui` container is kept for `status` and removed by the
+next `start`. `LIVE_GUI_NO_RUN=1` prints the docker command instead of running it. `docker_args` in the script holds the shared
+flags, for later subcommands.
 
 ## Imported read-only
 
