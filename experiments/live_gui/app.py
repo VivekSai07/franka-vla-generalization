@@ -5,7 +5,8 @@ Websocket protocol. Inbound JSON `{"cmd": <one of COMMANDS>, ...args}`. Outbound
 (`{"type": "status"|"episode_end"|"error"|"scene"|"policy", ...}`), and every new frame as a JSON `{"type": "frame", ...info}`
 followed by the JPEG as a binary message. Each connection has its own sender task, which looks at the latest frame at most every
 33 ms (a viewer that falls behind skips frames) and ends only its own connection if a send fails; nothing here waits on a socket
-from the simulation's thread.
+from the simulation's thread. A connection whose `Origin` header names another host:port than its `Host` is refused (1008);
+a missing `Origin` (a non-browser client) is allowed.
 """
 import argparse
 import asyncio
@@ -17,6 +18,7 @@ import os
 import queue
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -172,6 +174,10 @@ def create_app(controller, campaign=scenes.DEFAULT_CAMPAIGN):
 
     @app.websocket("/ws")
     async def ws(socket: WebSocket):
+        origin = socket.headers.get("origin")
+        if origin is not None and urlsplit(origin).netloc != socket.headers.get("host"):
+            await socket.close(code=1008)
+            return
         await socket.accept()
         inbox = hub.join()
         inbox.append(controller.snapshot())

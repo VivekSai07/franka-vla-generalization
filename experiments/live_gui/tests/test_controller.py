@@ -2,6 +2,7 @@
 
 A fake policy factory holds the arm still (no GPU, no model); the scene is a small P2-style layout wrapped as a `Scene`.
 """
+import dataclasses
 import json
 import queue
 import sys
@@ -189,6 +190,27 @@ class Commands(ControllerCase):
             end = self.next_event("episode_end")
         self.assertEqual((end["outcome"], end["ticks"]), ("timeout", self.scene["trial"]["max_ticks"]))
         self.assertIsNone(self.controller.latest_frame)
+
+    def test_load_policy_is_refused_mid_episode_and_closes_the_previous_policy(self):
+        self.load()
+        self.start_trial()
+        self.wait_for_tick(2)
+        self.controller.load_policy(controller_module.DEFAULT_POLICY)
+        self.assertIn("episode is running", self.next_event("error")["message"])
+        self.controller.stop()
+        self.next_event("episode_end")
+        self.controller.join(TIMEOUT)
+        self.assertEqual((len(self.policies), self.policies[0].closed), (1, False))
+        spec = controller_module.REGISTRY[controller_module.DEFAULT_POLICY]
+        with mock.patch.dict(controller_module.REGISTRY, second=dataclasses.replace(spec, key="second", label="second")):
+            self.controller.load_policy("second")
+            while self.next_event("policy")["state"] != "loaded":
+                pass
+            self.controller.join(TIMEOUT)
+        self.assertEqual(len(self.policies), 2)
+        self.assertTrue(self.policies[0].closed)
+        self.assertFalse(self.policies[1].closed)
+        self.assertEqual(self.controller.policy_key, "second")
 
     def test_restart_restores_the_initial_state(self):
         self.load()

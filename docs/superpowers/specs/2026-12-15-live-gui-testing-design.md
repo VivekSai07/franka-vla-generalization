@@ -1,6 +1,6 @@
 # Live GUI testing of trained policies — design
 
-Date: 2026-12-15. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`). Status: design, awaiting approval. Builder check done 2026-12-15.
+Date: 2026-12-15. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`). Status: approved 2026-12-15; implemented on `feat/live-gui` (plan `docs/superpowers/plans/2026-12-15-live-gui-testing.md`). Builder check done 2026-12-15.
 
 ## Intent
 

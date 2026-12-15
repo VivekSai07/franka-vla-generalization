@@ -122,12 +122,13 @@ the trace in these three. The gate covers these three trials only.
 ## Live browser check (2026-12-15)
 
 Driven from a browser with Playwright (headless Chromium) against the running container, session
-`outputs/live_gui/20261215_123303`:
+`outputs/live_gui/20261215_123303`. Run order: episodes `000`–`002` on the random scene first, then the G0 trial (folder `003`).
 - **G0 trial #1**, started from the page, ran to success in 344 ticks (folder `003`), and its `trace.npz` is byte-equal to A4's
   recording (all 12 keys). About 0.08 s per tick in the live GUI.
 - **Random scene, seed 1**, template "put the lemon in the orange bin". A mid-episode switch to "put the can in the orange bin" gave
   episode `000` `interrupted` and `001` with `parent` `000` and `disturb` false. Then the raw text "grab the lemon and drop it in the
-  orange box" gave episode `002`, `instruction_mode` raw, labelled "untrained wording". `instructions.jsonl` has 4 lines.
+  orange box" gave episode `002`, `instruction_mode` raw, labelled "untrained wording": a continuation of `001` (which it interrupted), and
+  itself interrupted. `instructions.jsonl` has 4 lines.
 
 These are anecdotes from a viewer, not results. Nothing from them goes into `docs/RESULTS.md`.
 
@@ -150,6 +151,10 @@ policy is not shown to match its evaluation until a gate like it passes for that
   notice.
 - `start` checks the GPU before it checks for a running `live-gui`, so when the GUI is already up it reports a busy GPU (the GUI's own
   process) rather than "already running".
+- A tab closed while an episode is paused leaves it paused: the next Start reports "an episode is already running". Resume or Stop
+  from any tab clears it.
+- Websocket commands are accepted only from the page's own origin: a connection whose `Origin` names another host:port than its
+  `Host` is refused (code 1008). A client that sends no `Origin` (not a browser) is allowed.
 - Random scenes are not checked by the scripted expert (hence "unverified layout").
 - Level 2 (translating free text into the template) is a disabled slot on the page; hand-built layouts are v2.
 

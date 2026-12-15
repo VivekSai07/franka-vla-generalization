@@ -340,8 +340,9 @@ WT=$PWD scripts/live_gui.sh start|status|stop     # from the worktree holding ex
 WT=$PWD scripts/live_gui.sh parity 1,20,6         # the GPU parity gate against A4's recorded G0 episodes
 ```
 
-- Container `live-gui`, the robosuite image (`sha256:54d861aa…ccf27e`) with the GPU, published on `127.0.0.1:8765` only. From
-  Windows: VS Code **Ports** tab → forward 8765 → http://localhost:8765.
+- `start` runs container `live-gui`, the robosuite image (`sha256:54d861aa…ccf27e`) with the GPU, published on `127.0.0.1:8765` only
+  (`PORT` overrides the host port). From Windows: VS Code **Ports** tab → forward 8765 → http://localhost:8765. `parity` publishes
+  no port.
 - `start` and `parity` refuse (exit 2) while `nvidia-smi` lists any GPU compute process, so the GUI never shares the GPU with a
   training or evaluation run. `LIVE_GUI_FORCE=1` overrides that; use it only when you know what holds the GPU.
 - **Stop it after a demo** (`scripts/live_gui.sh stop`): it holds the GPU while it runs.

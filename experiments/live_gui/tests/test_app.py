@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import torch
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from experiments.gen_eval import protocol
@@ -129,6 +130,16 @@ class Socket(AppCase):
             seqs = [int.from_bytes(receive_frame(second)[2:], "big") for _ in range(5)]
             self.assertEqual(seqs, sorted(set(seqs)))
             self.assertTrue(self.controller.thread.is_alive())
+
+    def test_origin_check(self):
+        """A same-origin page and a client with no Origin connect; a foreign page is refused with 1008."""
+        for headers in (dict(origin="http://testserver"), {}):
+            with self.client.websocket_connect("/ws", headers=headers) as socket:
+                self.assertEqual(json.loads(socket.receive_text())["type"], "status")
+        with self.assertRaises(WebSocketDisconnect) as refused:
+            with self.client.websocket_connect("/ws", headers=dict(origin="http://evil.example")):
+                pass
+        self.assertEqual(refused.exception.code, 1008)
 
     def test_a_failed_send_ends_only_its_sender(self):
         class Broken:
