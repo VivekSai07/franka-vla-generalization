@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import queue
+import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -30,14 +31,22 @@ PUMP_INTERVAL_S = 0.02
 INBOX_LIMIT = 1000
 COMMANDS = ("load_policy", "load_g0", "load_random", "start", "pause", "resume", "stop", "restart", "instruct")
 DETERMINISM_ENV = dict(CUBLAS_WORKSPACE_CONFIG=":4096:8", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_DATASETS_OFFLINE="1")
+THREAD_ENV = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "LP_NUM_THREADS")
+THREADS = "7"
 log = logging.getLogger(__name__)
 
 
 def determinism():
     """The G0 evaluator's worker settings (`gen_eval.evaluate`): offline hubs, cuBLAS workspace, deterministic algorithms.
-    Environment variables already set are left alone. Call before anything loads a model."""
-    for key, value in DETERMINISM_ENV.items():
-        os.environ.setdefault(key, value)
+    Overwrites any value already set, as the evaluator does. Call before anything loads a model.
+
+    The thread counts (OMP/MKL/LP_NUM_THREADS = 7) are not set here: they must be in place before torch is imported, which
+    happens when this module is imported, so the launcher passes them as `docker -e`. This only warns when they differ."""
+    os.environ.update(DETERMINISM_ENV)
+    for key in THREAD_ENV:
+        if os.environ.get(key) != THREADS:
+            print(f"WARNING: {key}={os.environ.get(key)!r}, expected {THREADS!r} (set by the launcher before torch is imported)",
+                  file=sys.stderr, flush=True)
     import torch
     torch.use_deterministic_algorithms(True)
 

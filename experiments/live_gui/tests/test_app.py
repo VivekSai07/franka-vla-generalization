@@ -1,5 +1,6 @@
 """The live GUI web app: routes, the G0 filter, and the websocket fan-out. A stub controller; no simulation, no policy."""
 import asyncio
+import io
 import json
 import os
 import queue
@@ -153,19 +154,33 @@ class Socket(AppCase):
 
 
 class Determinism(unittest.TestCase):
-    def test_determinism_sets_the_evaluators_settings(self):
+    def setUp(self):
         before = torch.are_deterministic_algorithms_enabled()
         self.addCleanup(torch.use_deterministic_algorithms, before)
-        with mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "0"}, clear=False):
-            for key in ("CUBLAS_WORKSPACE_CONFIG", "TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE"):
+
+    def test_determinism_sets_the_evaluators_settings(self):
+        with mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "0", "CUBLAS_WORKSPACE_CONFIG": ":16:8"}, clear=False):
+            for key in ("TRANSFORMERS_OFFLINE", "HF_DATASETS_OFFLINE"):
                 os.environ.pop(key, None)
             torch.use_deterministic_algorithms(False)
-            app_module.determinism()
-            self.assertEqual(os.environ["CUBLAS_WORKSPACE_CONFIG"], ":4096:8")
+            with mock.patch("sys.stderr", new_callable=io.StringIO):
+                app_module.determinism()
+            self.assertEqual(os.environ["CUBLAS_WORKSPACE_CONFIG"], ":4096:8")      # overwritten, as the evaluator does
+            self.assertEqual(os.environ["HF_HUB_OFFLINE"], "1")
             self.assertEqual((os.environ["TRANSFORMERS_OFFLINE"], os.environ["HF_DATASETS_OFFLINE"]), ("1", "1"))
-            self.assertEqual(os.environ["HF_HUB_OFFLINE"], "0")      # only set when not already set
             self.assertTrue(torch.are_deterministic_algorithms_enabled())
 
+    def test_determinism_warns_when_thread_counts_are_not_seven(self):
+        threads = {"OMP_NUM_THREADS": "7", "MKL_NUM_THREADS": "4", "LP_NUM_THREADS": "7"}
+        with mock.patch.dict(os.environ, threads, clear=False), mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            app_module.determinism()
+        self.assertIn("MKL_NUM_THREADS", err.getvalue())
+        self.assertNotIn("OMP_NUM_THREADS", err.getvalue())
+        self.assertNotIn("LP_NUM_THREADS", err.getvalue())
+        with mock.patch.dict(os.environ, dict(threads, MKL_NUM_THREADS="7"), clear=False), \
+                mock.patch("sys.stderr", new_callable=io.StringIO) as err:
+            app_module.determinism()
+        self.assertEqual(err.getvalue(), "")
 
 if __name__ == "__main__":
     unittest.main()
