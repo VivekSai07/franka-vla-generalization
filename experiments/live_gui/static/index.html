@@ -1,228 +1,609 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Live GUI · viewer, not an evaluation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G2 live rollout · viewer, not an evaluation</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #1d1f23; color: #e4e4e4; font-size: 14px; }
-  main { display: grid; grid-template-columns: 330px 1fr 300px; gap: 12px; padding: 12px; }
-  section { background: #26292f; border-radius: 6px; padding: 10px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: #9aa4b2; margin: 12px 0 6px; }
-  h2:first-child { margin-top: 0; }
-  select, input, textarea, button { font: inherit; background: #31353c; color: #e4e4e4; border: 1px solid #454a53; border-radius: 4px; padding: 3px 5px; }
-  textarea { width: 100%; box-sizing: border-box; }
-  button { cursor: pointer; margin: 2px 2px 2px 0; }
-  button:hover { background: #3c414a; }
-  .row { margin: 4px 0; }
-  .muted { color: #9aa4b2; font-size: 12px; }
-  .badge { display: inline-block; background: #6b4f1d; color: #ffe0a3; border-radius: 3px; padding: 1px 6px; font-size: 12px; }
-  .badge.raw { background: #6b1d3a; color: #ffc2d6; }
-  #trials { width: 100%; }
-  #live { width: 100%; max-width: 1024px; aspect-ratio: 2 / 1; background: #000; display: block; }
-  #cams { display: flex; justify-content: space-around; max-width: 1024px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; margin: 0; }
-  dt { color: #9aa4b2; } dd { margin: 0; }
-  #log { height: 160px; overflow-y: auto; font-family: monospace; font-size: 12px; white-space: pre-wrap; }
-  #log .error { color: #ff8f8f; }
-  video { width: 100%; }
-  footer { text-align: center; padding: 8px; color: #ffcf7a; border-top: 1px solid #454a53; }
-  .hidden { display: none; }
+@font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex-sans-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex-sans-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex-sans-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url("/static/fonts/plex-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url("/static/fonts/plex-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Plex Mono"; src: url("/static/fonts/plex-mono-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+
+:root {
+  --canvas: #eceef1; --surface: #ffffff; --surface-2: #f5f6f8; --line: #e1e4e9;
+  --ink: #0f1217; --ink-2: #4a5260; --ink-3: #868f9c;
+  --stage: #111418; --stage-2: #191d23; --stage-3: #232830; --stage-line: #2b313a;
+  --stage-ink: #e9edf2; --stage-ink-2: #9ba4b0; --stage-ink-3: #5f6874;
+  --ok: #1f9e5c; --ok-soft: #e3f4ea; --bad: #d6453b; --bad-soft: #fbe7e5; --warn: #c88a0c; --warn-soft: #f8efd9;
+  --bin-blue: #2f5ad8; --bin-orange: #ee8b20;
+  --radius: 6px; --sans: "Plex Sans", system-ui, sans-serif; --mono: "Plex Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--canvas); color: var(--ink); font: 400 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.label { font: 500 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.hidden { display: none !important; }
+svg.i { width: 16px; height: 16px; fill: currentColor; flex: none; }
+
+/* ---------- top bar */
+header { height: 52px; display: flex; align-items: center; gap: 20px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.brand b { font-weight: 600; font-size: 15px; letter-spacing: -.01em; }
+.brand span { color: var(--ink-3); font-size: 13px; }
+.policy { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
+.policy select { height: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); padding: 0 8px; font-size: 13px; }
+.conn { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.dot.on { background: var(--ok); } .dot.off { background: var(--bad); }
+.spacer { flex: 1; }
+.disclaimer { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 8px; }
+.disclaimer em { font-style: normal; padding: 3px 8px; border-radius: 999px; background: var(--warn-soft); color: #7a5300; font-weight: 500; }
+
+/* ---------- layout */
+main { display: grid; grid-template-columns: 272px minmax(0, 1fr) 276px; gap: 14px; padding: 14px; height: calc(100% - 52px); }
+.panel { background: var(--surface); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.panel > .scroll { overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 22px; min-height: 0; flex: 1; }
+.group { display: flex; flex-direction: column; gap: 10px; }
+.group-head { display: flex; align-items: center; justify-content: space-between; }
+
+/* segmented control */
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); border-radius: var(--radius); padding: 3px; gap: 3px; }
+.seg button { border: 0; background: transparent; height: 30px; border-radius: 4px; cursor: pointer; color: var(--ink-2); font-weight: 500; font-size: 13px; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(15,18,23,.08), 0 0 0 1px var(--line); }
+.seg button:disabled { color: var(--ink-3); cursor: not-allowed; }
+
+.filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.filters select, .field { height: 32px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 8px; font-size: 13px; width: 100%; }
+.trials { border: 1px solid var(--line); border-radius: var(--radius); max-height: 236px; overflow: auto; }
+.trial { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--surface-2); font-size: 13px; }
+.trial:last-child { border-bottom: 0; }
+.trial:hover { background: var(--surface-2); }
+.trial[aria-selected="true"] { background: #eef2fb; box-shadow: inset 3px 0 0 var(--ink); }
+.trial .n { font: 500 12px var(--mono); color: var(--ink-3); }
+.trial .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trial .what small { color: var(--ink-3); font-size: 12px; margin-left: 4px; }
+.outcome { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
+.outcome.ok { background: var(--ok-soft); color: #136b3d; } .outcome.bad { background: var(--bad-soft); color: #9b2a22; }
+.count { font: 12px var(--mono); color: var(--ink-3); }
+
+.row { display: flex; gap: 8px; align-items: center; }
+.btn { white-space: nowrap; height: 34px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; font-weight: 500; font-size: 13px; transition: background .12s, transform .06s; }
+.btn:hover { background: var(--surface-2); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible, .chip:focus-visible, .seg button:focus-visible, .trial:focus-visible { outline: 2px solid var(--bin-blue); outline-offset: 2px; }
+.btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); height: 42px; font-size: 14px; }
+.btn.primary:hover { background: #262b33; }
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.btn.icon { width: 38px; padding: 0; flex: none; }
+.grow { flex: 1; min-width: 0; }
+
+/* chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 30px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+.chip:hover { background: var(--surface-2); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip .sw { width: 10px; height: 10px; border-radius: 2px; }
+.chip .tag { font: 500 10px var(--mono); letter-spacing: .04em; text-transform: uppercase; color: var(--warn); }
+.chip[aria-pressed="true"] .tag { color: #f3c96b; }
+.sentence { font: 500 13px/1.45 var(--mono); background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; color: var(--ink); }
+textarea.field { height: 76px; padding: 8px 10px; resize: vertical; line-height: 1.45; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); letter-spacing: .04em; padding: 5px 8px; border-radius: 4px; white-space: nowrap; }
+.badge.raw { background: #f6e3f0; color: #8a2565; }
+.badge.unverified { background: var(--warn-soft); color: #7a5300; }
+.badge.heldout { background: #e6ebfb; color: #24418f; }
+.badge.bench { background: var(--surface-2); color: var(--ink-2); }
+.hint { font-size: 12px; color: var(--ink-3); }
+
+/* ---------- stage */
+.stage { background: var(--stage); color: var(--stage-ink); border-radius: 10px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.stage-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px 12px; min-height: 50px; }
+.stage-head .title { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-head .badges { display: flex; gap: 6px; }
+.stage .badge.bench { background: var(--stage-3); color: var(--stage-ink-2); }
+.stage .badge.unverified { background: #3a2f14; color: #f1c766; }
+.stage .badge.heldout { background: #1d2a4d; color: #a9bcf5; }
+.stage .badge.raw { background: #3d1832; color: #f0a5d5; }
+.state-pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: 500 12px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--stage-ink-2); }
+.state-pill .dot { background: var(--stage-ink-3); }
+.state-pill.running .dot { background: #ff4d4d; animation: blink 1.2s steps(2, start) infinite; }
+.state-pill.paused .dot { background: var(--warn); }
+@keyframes blink { to { visibility: hidden; } }
+
+.viewport { position: relative; margin: 0 18px; border-radius: 8px; overflow: hidden; background: #0b0d10; aspect-ratio: 2 / 1; max-height: calc(100vh - 360px); align-self: center; width: calc(100% - 36px); flex: none; }
+.viewport img:not([src]) { visibility: hidden; }
+.viewport img { width: 100%; height: 100%; object-fit: contain; display: block; image-rendering: auto; }
+.viewport .cam { position: absolute; top: 10px; font: 500 11px var(--mono); letter-spacing: .08em; color: rgba(255,255,255,.82); background: rgba(10,12,15,.55); padding: 4px 7px; border-radius: 4px; }
+.viewport .cam.front { left: 10px; } .viewport .cam.wrist { left: calc(50% + 10px); }
+.viewport .split { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--stage); }
+.viewport .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--stage-ink-3); font-size: 14px; text-align: center; padding: 24px; }
+.viewport .empty b { display: block; color: var(--stage-ink-2); font-weight: 500; margin-bottom: 4px; }
+
+.caption { padding: 16px 18px 6px; display: flex; align-items: baseline; gap: 12px; min-height: 58px; }
+.caption .q { font-size: 22px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; }
+.caption .q::before { content: "“"; color: var(--stage-ink-3); } .caption .q::after { content: "”"; color: var(--stage-ink-3); }
+.caption .judged { margin-left: auto; font: 12px var(--mono); color: var(--stage-ink-2); white-space: nowrap; }
+
+.telemetry { padding: 6px 18px 16px; display: flex; flex-direction: column; gap: 10px; position: relative; flex: 1; min-height: 0; }
+.readouts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--stage-line); border-radius: 6px; overflow: hidden; }
+.readout { background: var(--stage-2); padding: 9px 12px; }
+.readout .k { font: 500 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--stage-ink-3); }
+.readout .v { font: 500 16px/1.3 var(--mono); font-variant-numeric: tabular-nums; margin-top: 5px; white-space: nowrap; }
+.readout .v small { font-size: 12px; color: var(--stage-ink-3); }
+.chart { position: relative; flex: 1; min-height: 132px; max-height: 220px; background: var(--stage-2); border-radius: 6px; }
+.chart canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+.verdict { position: absolute; left: 14px; right: 14px; bottom: 14px; min-height: 84px; border-radius: 8px; display: flex; align-items: center; gap: 18px; padding: 14px 22px 14px 18px;
+  background: rgba(13,15,19,.88); backdrop-filter: blur(6px); box-shadow: 0 10px 30px rgba(0,0,0,.35); opacity: 0; transform: translateY(10px) scale(.985); pointer-events: none;
+  transition: opacity .28s ease, transform .38s cubic-bezier(.2,.9,.25,1.2); }
+.verdict.show { opacity: 1; transform: none; }
+.verdict .mark { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.verdict .mark svg { width: 26px; height: 26px; fill: #fff; }
+.verdict.ok .mark { background: var(--ok); } .verdict.bad .mark { background: var(--bad); } .verdict.neutral .mark { background: var(--stage-3); }
+.verdict .big { font: 600 26px/1.05 var(--sans); letter-spacing: .03em; }
+.verdict.ok .big { color: #5fdc98; } .verdict.bad .big { color: #ff8a80; } .verdict.neutral .big { color: var(--stage-ink); }
+.verdict .sub { font: 500 12.5px/1.5 var(--mono); color: var(--stage-ink-2); margin-top: 4px; }
+.verdict .match { margin-left: auto; text-align: right; font: 500 12.5px/1.5 var(--mono); color: var(--stage-ink-2); padding-left: 18px; border-left: 1px solid var(--stage-line); }
+.verdict .match b { display: block; font: 600 14px/1.4 var(--sans); color: var(--stage-ink); white-space: nowrap; }
+.verdict .match span { white-space: nowrap; }
+.verdict .match b.eq::before { content: "✓ "; color: #5fdc98; } .verdict .match b.ne::before { content: "≠ "; color: #ffb35c; }
+
+/* ---------- right panel */
+.recorded video { width: 100%; border-radius: var(--radius); background: #0b0d10; aspect-ratio: 2 / 1; display: block; }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; }
+.facts dt { color: var(--ink-3); } .facts dd { margin: 0; font-family: var(--mono); font-size: 12.5px; }
+.episodes { display: flex; flex-direction: column; }
+.ep { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--surface-2); font-size: 13px; }
+.ep:last-child { border-bottom: 0; }
+.ep .n { font: 500 12px var(--mono); color: var(--ink-3); padding-top: 1px; }
+.ep .txt { min-width: 0; }
+.ep .txt .ins { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep .txt .meta { color: var(--ink-3); font: 11.5px var(--mono); margin-top: 2px; }
+.ep.child { padding-left: 14px; position: relative; }
+.ep.child::before { content: ""; position: absolute; left: 4px; top: 0; bottom: 50%; width: 8px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.ep.live .n { color: #d22; }
+.empty-note { color: var(--ink-3); font-size: 13px; }
+.io-grid { display: grid; gap: 1px; background: var(--line); border-radius: var(--radius); overflow: hidden; }
+.io-grid > div { background: var(--surface); display: grid; grid-template-columns: 52px 1fr; gap: 8px; padding: 8px 10px; font-size: 12.5px; }
+.io-grid .io-k { font: 500 10.5px/1.7 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.io-grid .io-out { background: var(--surface-2); }
+.io-grid .io-out .io-k { color: var(--ink); }
+details.log summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+details.log summary::-webkit-details-marker { display: none; }
+.logbody { font: 11.5px/1.55 var(--mono); color: var(--ink-2); max-height: 160px; overflow: auto; margin-top: 8px; }
+.logbody .error { color: var(--bad); }
+
+@media (max-width: 1280px) {
+  main { grid-template-columns: 300px minmax(0, 1fr); height: auto; }
+  .panel.record { grid-column: 1 / -1; }
+  .readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 32 32"><path d="M7,28a1,1,0,0,1-1-1V5a1,1,0,0,1,1.4819-.8763l20,11a1,1,0,0,1,0,1.7525l-20,11A1.0005,1.0005,0,0,1,7,28Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 32 32"><path d="M12,6H10A2,2,0,0,0,8,8V24a2,2,0,0,0,2,2h2a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2Z"/><path d="M22,6H20a2,2,0,0,0-2,2V24a2,2,0,0,0,2,2h2a2,2,0,0,0,2-2V8a2,2,0,0,0-2-2Z"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 32 32"><path d="M26,18A10,10,0,1,1,16,8h6.1821l-3.5844,3.5854L20,13l6-6L20,1,18.5977,2.414,22.1851,6H16A12,12,0,1,0,28,18Z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 32 32"><rect x="8" y="8" width="16" height="16" rx="2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 32 32"><path d="M27.71,4.29a1,1,0,0,0-1.05-.23l-22,8a1,1,0,0,0,0,1.87l9.6,3.84,3.84,9.6A1,1,0,0,0,19,28h0a1,1,0,0,0,.92-.66l8-22A1,1,0,0,0,27.71,4.29ZM19,24.2l-2.79-7L21,12.41,19.59,11l-4.83,4.83L7.8,13,25.33,6.67Z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 32 32"><path d="M22.59,19.41,26.17,23H19.55l-4.37-7,4.37-7h6.62l-3.58,3.59L24,14l6-6L24,2,22.59,3.41,26.17,7H19.55a2,2,0,0,0-1.69.94L14,14.11,10.14,7.94A2,2,0,0,0,8.45,7H2V9H8.45l4.37,7L8.45,23H2v2H8.45a2,2,0,0,0,1.69-.94L14,17.89l3.86,6.17a2,2,0,0,0,1.69.94h6.62l-3.58,3.59L24,30l6-6-6-6Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 32 32"><path d="M16,2A14,14,0,1,0,30,16,14,14,0,0,0,16,2ZM14,21.5908l-5-5L10.5906,15,14,18.4092,21.41,11l1.5957,1.5859Z"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 32 32"><path d="M16,2C8.3,2,2,8.3,2,16s6.3,14,14,14s14-6.3,14-14C30,8.3,23.7,2,16,2z M14.9,8h2.2v11h-2.2V8z M16,25c-0.8,0-1.5-0.7-1.5-1.5S15.2,22,16,22c0.8,0,1.5,0.7,1.5,1.5S16.8,25,16,25z"/></symbol>
+  <symbol id="i-load" viewBox="0 0 32 32"><path d="M22 16 12 26 10.6 24.6 19.2 16 10.6 7.4 12 6z"/></symbol>
+</svg>
+
+<header>
+  <div class="brand"><b>G2 live rollout</b><span>X-VLA · Franka Panda · props scene</span></div>
+  <div class="policy">
+    <span class="label">Policy</span>
+    <select id="policy" aria-label="Policy"></select>
+    <button class="btn" id="loadPolicy" title="Load this policy onto the GPU">Load</button>
+    <span class="hint" id="policyState"></span>
+  </div>
+  <div class="spacer"></div>
+  <div class="conn"><span class="dot" id="connDot"></span><span id="connText">connecting</span></div>
+  <div class="disclaimer"><em>Live viewer — not an evaluation</em></div>
+</header>
+
 <main>
-<section id="left">
-  <h2>Policy</h2>
-  <div class="row"><select id="policy"></select> <button id="loadPolicy">Load</button></div>
-  <div class="muted" id="policyState">no policy loaded (the default loads on the first Start)</div>
+  <!-- ======================= setup -->
+  <section class="panel setup" aria-label="Setup">
+    <div class="scroll">
+      <div class="group">
+        <div class="group-head"><span class="label">Scene</span><span class="count" id="trialCount"></span></div>
+        <div class="seg" role="group" aria-label="Scene source">
+          <button id="srcBench" aria-pressed="true">G0 benchmark</button>
+          <button id="srcRandom" aria-pressed="false">Random scene</button>
+        </div>
+        <div id="benchBox" class="group">
+          <div class="filters">
+            <select id="fAxis" aria-label="Axis"></select>
+            <select id="fLevel" aria-label="Level"></select>
+            <select id="fObject" aria-label="Object"></select>
+            <select id="fOutcome" aria-label="Recorded outcome">
+              <option value="">any outcome</option><option value="success">recorded success</option><option value="failure">recorded failure</option>
+            </select>
+          </div>
+          <div class="trials" id="trials" role="listbox" aria-label="Benchmark trials"></div>
+          <button class="btn" id="loadG0" disabled><svg class="i"><use href="#i-load"/></svg>Load trial</button>
+        </div>
+        <div id="randomBox" class="group hidden">
+          <div class="row">
+            <input class="field mono" id="seed" type="number" value="1" min="0" aria-label="Seed">
+            <button class="btn" id="draw"><svg class="i"><use href="#i-shuffle"/></svg>Draw</button>
+          </div>
+          <span class="badge unverified" style="align-self:flex-start; white-space: normal; line-height: 1.35">training-distribution look · unverified layout</span>
+          <span class="hint">Drawn by G1's scene generator from its training pools. Not checked by the scripted expert.</span>
+        </div>
+      </div>
 
-  <h2>Scene</h2>
-  <div class="row">
-    <label><input type="radio" name="source" value="g0" checked> G0 trial</label>
-    <label><input type="radio" name="source" value="random"> random</label>
-  </div>
-  <div id="g0Box">
-    <div class="row">
-      axis <select id="fAxis"><option value="">any</option></select>
-      level <select id="fLevel"><option value="">any</option></select>
+      <div class="group">
+        <div class="group-head"><span class="label">Instruction</span></div>
+        <div class="seg" role="group" aria-label="Instruction mode">
+          <button id="modeTemplate" aria-pressed="true">Template</button>
+          <button id="modeRaw" aria-pressed="false">Free text</button>
+          <button id="modeTranslate" aria-pressed="false" disabled title="Level 2: free text translated into the template — later">Translate</button>
+        </div>
+        <div><div class="label" style="margin-bottom:8px">Object</div><div class="chips" id="objChips"></div></div>
+        <div><div class="label" style="margin-bottom:8px">Bin</div><div class="chips" id="binChips"></div></div>
+        <div id="templateBox"><div class="sentence" id="sentence">Load a scene first</div></div>
+        <div id="rawBox" class="group hidden">
+          <textarea class="field" id="rawText" placeholder="free text, sent to the policy unchanged"></textarea>
+          <div class="row"><span class="badge raw">untrained wording</span><span class="hint">Success is judged against the object and bin above.</span></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <button class="btn primary" id="start" disabled title="Runs from the scene's initial state"><svg class="i"><use href="#i-play"/></svg>Run episode</button>
+        <div class="row">
+          <button class="btn grow" id="send" disabled title="Continue from here: a new instruction from the current physical state (ends a running episode first)"><svg class="i"><use href="#i-send"/></svg>Continue</button>
+          <button class="btn icon" id="pause" disabled title="Pause" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
+          <button class="btn icon" id="restart" disabled title="Restart the scene's own trial" aria-label="Restart"><svg class="i"><use href="#i-restart"/></svg></button>
+          <button class="btn icon" id="stop" disabled title="Stop" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></button>
+        </div>
+      </div>
     </div>
-    <div class="row">
-      object <select id="fObject"><option value="">any</option></select>
-      outcome <select id="fOutcome"><option value="">any</option><option>success</option><option>failure</option></select>
+  </section>
+
+  <!-- ======================= stage -->
+  <section class="stage" aria-label="Live rollout">
+    <div class="stage-head">
+      <div class="title" id="sceneTitle">No scene loaded</div>
+      <div class="badges" id="sceneBadges"></div>
+      <div class="state-pill" id="statePill"><span class="dot"></span><span id="stateText">idle</span></div>
     </div>
-    <select id="trials" size="10"></select>
-    <div class="row"><button id="loadG0">Load trial</button> <span class="muted" id="trialCount"></span></div>
-  </div>
-  <div id="randomBox" class="hidden">
-    <div class="row">seed <input id="seed" type="number" value="0" style="width:8em"> <button id="draw">Draw</button></div>
-    <div class="row"><span class="badge">training-distribution look · unverified layout</span></div>
-  </div>
-  <div class="muted" id="sceneLabel">no scene loaded</div>
+    <div class="viewport">
+      <img id="live" alt="Front and wrist cameras, live">
+      <div class="split"></div>
+      <span class="cam front">FRONT</span><span class="cam wrist">WRIST</span>
+      <div class="verdict" id="verdict">
+        <div class="mark" id="vMark"></div>
+        <div><div class="big" id="vBig"></div><div class="sub" id="vSub"></div></div>
+        <div class="match" id="vMatch"></div>
+      </div>
+      <div class="empty" id="emptyStage"><div id="emptyText"><b>Pick a benchmark trial or draw a random scene.</b>The policy sees exactly these two cameras.</div></div>
+    </div>
+    <div class="caption">
+      <div class="q" id="caption">—</div>
+      <div class="judged" id="judged"></div>
+    </div>
+    <div class="telemetry">
+      <div class="readouts">
+        <div class="readout"><div class="k">Tick</div><div class="v" id="rTick">–</div></div>
+        <div class="readout"><div class="k">Sim time</div><div class="v" id="rSim">–</div></div>
+        <div class="readout"><div class="k">Wall / tick</div><div class="v" id="rWall">–</div></div>
+        <div class="readout"><div class="k">Target lift</div><div class="v" id="rLift">–</div></div>
+        <div class="readout"><div class="k">Gripper</div><div class="v" id="rGripper">–</div></div>
+        <div class="readout"><div class="k">Streak</div><div class="v" id="rStreak">–</div></div>
+      </div>
+      <div class="chart"><canvas id="chart"></canvas></div>
+    </div>
+  </section>
 
-  <h2>Instruction</h2>
-  <div class="row"><label><input type="radio" name="mode" value="template" checked> template</label>
-    <select id="tObject"></select> <select id="tBin"></select></div>
-  <div class="row"><label><input type="radio" name="mode" value="raw"> raw</label>
-    <span class="badge raw">untrained wording</span></div>
-  <textarea id="rawText" rows="2" placeholder="free text, sent to the policy unchanged"></textarea>
-  <div class="row muted">judge against <select id="rObject"></select> <select id="rBin"></select></div>
-  <div class="row"><label class="muted"><input type="radio" name="mode" value="translate" disabled> translate (later)</label></div>
-
-  <h2>Controls</h2>
-  <div>
-    <button id="start">Start</button><button id="pause">Pause</button><button id="resume">Resume</button>
-    <button id="restart">Restart</button><button id="stop">Stop</button>
-  </div>
-  <div><button id="send">Send instruction</button></div>
-</section>
-
-<section id="centre">
-  <div class="muted" id="centreLabel"></div>
-  <img id="live" alt="live cameras">
-  <div id="cams" class="muted"><span>front_cam</span><span>gripper_cam</span></div>
-</section>
-
-<section id="right">
-  <h2>Live</h2>
-  <dl>
-    <dt>state</dt><dd id="rState">idle</dd>
-    <dt>tick</dt><dd id="rTick">–</dd>
-    <dt>sim</dt><dd id="rSim">–</dd>
-    <dt>wall</dt><dd id="rWall">–</dd>
-    <dt>gripper</dt><dd id="rGripper">–</dd>
-    <dt>streak</dt><dd id="rStreak">–</dd>
-    <dt>instr.</dt><dd id="rInstr">–</dd>
-    <dt>judged</dt><dd id="rJudged">–</dd>
-    <dt>episode</dt><dd id="rEpisode">–</dd>
-  </dl>
-  <div id="rMode"></div>
-  <h2>Last episode</h2>
-  <div id="lastEpisode" class="muted">–</div>
-  <div id="recordedBox" class="hidden">
-    <h2>Recorded (G0)</h2>
-    <div id="recorded" class="muted"></div>
-    <video id="recordedVideo" controls muted></video>
-  </div>
-  <h2>Events</h2>
-  <div id="log"></div>
-</section>
+  <!-- ======================= record -->
+  <section class="panel record" aria-label="Record">
+    <div class="scroll">
+      <div class="group recorded hidden" id="recordedBox">
+        <div class="group-head"><span class="label">Recorded run · A4</span><span class="outcome" id="recOutcome"></span></div>
+        <video id="recordedVideo" controls muted preload="auto"></video>
+        <dl class="facts" id="recFacts"></dl>
+      </div>
+      <div class="group">
+        <div class="group-head"><span class="label">Episodes</span><span class="count" id="epCount"></span></div>
+        <div class="episodes" id="episodes"><div class="empty-note">Each run is saved with its video, trace and instruction.</div></div>
+      </div>
+      <div class="group io">
+        <div class="group-head"><span class="label">Policy I/O · per tick</span><span class="count">30 Hz</span></div>
+        <div class="io-grid">
+          <div class="io-in"><span class="io-k">sees</span><span>front + wrist RGB</span></div>
+          <div class="io-in"><span class="io-k">feels</span><span>9 joints · wrist wrench (6) · finger forces (2)</span></div>
+          <div class="io-in"><span class="io-k">reads</span><span>the instruction text</span></div>
+          <div class="io-out"><span class="io-k">acts</span><span>8 joint targets · chunk of 30, executes 10</span></div>
+        </div>
+        <span class="hint">X-VLA, trained on G1's 2,700 randomized and G2's 1,080 recovery episodes; evaluated as arm A4 on G0's benchmark.</span>
+      </div>
+      <details class="group log">
+        <summary><span class="label">Event log</span><span class="count" id="logCount">0</span></summary>
+        <div class="logbody" id="log"></div>
+      </details>
+    </div>
+  </section>
 </main>
-<footer>Live viewer — not an evaluation. Numbers here are anecdotes.</footer>
 
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const HELD_OUT_NOTE = "held out";
+// The evaluator's failure classes (xvla_props_p2_eval.analysis.classify), worded as exactly what each one checks.
+const CAUSES = { success: "success", never_lifted: "nothing was lifted", wrong_object: "another object was lifted first",
+  wrong_bin: "target ended in the other bin", unstable_in_target: "target in the bin, not held still 30 ticks",
+  timeout_carrying: "target lifted; not in a bin, gripper closed at timeout", dropped_outside: "target lifted; not in a bin, gripper open",
+  interrupted: "interrupted", timeout: "timeout", nonfinite_action: "non-finite action" };
 let socket = null, scene = null, liveUrl = null, heldOut = [["milk", "blue"], ["bread", "orange"]];
+let source = "g0", mode = "template", selObj = null, selBin = null, selTrial = null, state = "idle";
+let afterEpisode = false, allTrials = [], episodes = [], series = [], seriesEpisode = null, maxTicks = 900, judgedBin = "blue", disturbTick = null, logN = 0;
 
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function log(text, cls) {
-  const line = document.createElement("div");
-  line.textContent = new Date().toLocaleTimeString() + "  " + text;
-  if (cls) line.className = cls;
-  $("log").prepend(line);
+  const line = el("div", cls, new Date().toLocaleTimeString() + "  " + text);
+  $("log").prepend(line); $("logCount").textContent = ++logN;
 }
 function send(message) {
   if (!socket || socket.readyState !== WebSocket.OPEN) { log("not connected", "error"); return; }
   socket.send(JSON.stringify(message));
 }
 function fill(select, values, labels) {
-  const previous = select.value;
-  select.innerHTML = "";
-  values.forEach((v, i) => { const o = document.createElement("option"); o.value = v; o.textContent = labels ? labels[i] : v; select.appendChild(o); });
+  const previous = select.value; select.innerHTML = "";
+  values.forEach((v, i) => { const o = el("option", null, labels ? labels[i] : v); o.value = v; select.appendChild(o); });
   if (values.includes(previous)) select.value = previous;
 }
-function isHeldOut(obj, bin) { return heldOut.some(([o, b]) => o === obj && b === bin); }
-function fillBins(objSelect, binSelect) {
-  const bins = scene ? scene.bins : [];
-  fill(binSelect, bins, bins.map((b) => isHeldOut(objSelect.value, b) ? `${b} (${HELD_OUT_NOTE})` : b));
+const isHeldOut = (o, b) => heldOut.some(([x, y]) => x === o && y === b);
+const verdictOf = (r) => r.task_success ? "success" : r.cause;
+const pad = (n) => "#" + String(n).padStart(4, "0");
+
+// ---------- instruction composer
+function sentence() { return `put the ${selObj} in the ${selBin} bin`; }
+function renderComposer() {
+  const objects = scene ? scene.objects : [], bins = scene ? scene.bins : [];
+  $("objChips").innerHTML = ""; $("binChips").innerHTML = "";
+  for (const o of objects) {
+    const c = el("button", "chip", o); c.setAttribute("aria-pressed", o === selObj);
+    if (scene && o === scene.object) c.title = "the scene's own target";
+    c.onclick = () => { selObj = o; renderComposer(); }; $("objChips").appendChild(c);
+  }
+  for (const b of bins) {
+    const c = el("button", "chip"); c.setAttribute("aria-pressed", b === selBin);
+    const sw = el("span", "sw"); sw.style.background = b === "blue" ? "var(--bin-blue)" : "var(--bin-orange)"; c.append(sw, b);
+    if (isHeldOut(selObj, b)) c.append(el("span", "tag", "held out"));
+    c.onclick = () => { selBin = b; renderComposer(); }; $("binChips").appendChild(c);
+  }
+  $("sentence").textContent = scene ? sentence() : "Load a scene first";
+  if (scene && isHeldOut(selObj, selBin)) $("sentence").append("  ", el("span", "badge heldout", "held out pair"));
+  syncButtons();
 }
-function mode() { return document.querySelector("input[name=mode]:checked").value; }
+function setMode(m) {
+  mode = m; $("modeTemplate").setAttribute("aria-pressed", m === "template"); $("modeRaw").setAttribute("aria-pressed", m === "raw");
+  $("templateBox").classList.toggle("hidden", m !== "template"); $("rawBox").classList.toggle("hidden", m !== "raw");
+}
 function instruction() {
-  if (mode() === "raw") return { mode: "raw", object: $("rObject").value, bin: $("rBin").value, text: $("rawText").value };
-  return { mode: "template", object: $("tObject").value, bin: $("tBin").value };
+  return mode === "raw" ? { mode: "raw", object: selObj, bin: selBin, text: $("rawText").value } : { mode: "template", object: selObj, bin: selBin };
+}
+function syncButtons() {
+  const has = !!scene, running = state === "running" || state === "paused";
+  $("start").disabled = !has || running; $("send").disabled = !has || !(running || afterEpisode);
+  $("pause").disabled = !running; $("stop").disabled = !running; $("restart").disabled = !has;
+  $("pause").innerHTML = `<svg class="i"><use href="#i-${state === "paused" ? "play" : "pause"}"/></svg>`;
+  $("pause").title = state === "paused" ? "Resume" : "Pause"; $("pause").setAttribute("aria-label", $("pause").title);
+  $("loadG0").disabled = selTrial == null;
 }
 
-// ---- policies and the G0 browser
+// ---------- benchmark browser
 async function loadPolicies() {
   const policies = await (await fetch("/api/policies")).json();
-  fill($("policy"), policies.map((p) => p.key), policies.map((p) => p.label + (p.loaded ? " (loaded)" : "")));
+  fill($("policy"), policies.map((p) => p.key), policies.map((p) => p.label + (p.loaded ? " · loaded" : "")));
 }
-let allTrials = [];
 async function loadTrials() {
   const params = new URLSearchParams();
-  for (const [key, id] of [["axis", "fAxis"], ["level", "fLevel"], ["object", "fObject"], ["outcome", "fOutcome"]])
-    if ($(id).value) params.set(key, $(id).value);
+  for (const [key, id] of [["axis", "fAxis"], ["level", "fLevel"], ["object", "fObject"], ["outcome", "fOutcome"]]) if ($(id).value) params.set(key, $(id).value);
   const rows = await (await fetch("/api/g0?" + params)).json();
-  fill($("trials"), rows.map((r) => String(r.ordinal)), rows.map((r) =>
-    `#${String(r.ordinal).padStart(4, "0")} ${r.axis}/${r.level} ${r.object}→${r.bin}` +
-    `${isHeldOut(r.object, r.bin) ? " (" + HELD_OUT_NOTE + ")" : ""} · ${r.task_success ? "success" : r.cause}, ${r.ticks} ticks`));
-  $("trialCount").textContent = `${rows.length} trials`;
+  const box = $("trials"); box.innerHTML = "";
+  for (const r of rows) {
+    const row = el("div", "trial"); row.tabIndex = 0; row.setAttribute("role", "option"); row.setAttribute("aria-selected", r.ordinal === selTrial);
+    const what = el("div", "what", `${r.object} → ${r.bin}`);
+    what.append(el("small", null, `${r.axis}${r.level !== r.axis ? " / " + r.level : ""}${isHeldOut(r.object, r.bin) ? " · held out" : ""}`));
+    const v = verdictOf(r), out = el("span", "outcome " + (r.task_success ? "ok" : "bad"), r.task_success ? `${r.ticks}` : v.replace("_", " "));
+    out.title = `A4 recorded ${v}, ${r.ticks} ticks`;
+    row.append(el("span", "n", pad(r.ordinal)), what, out);
+    const pick = () => { selTrial = r.ordinal; for (const x of box.children) x.setAttribute("aria-selected", x === row); syncButtons(); };
+    row.onclick = pick; row.ondblclick = () => { pick(); loadSelected(); };
+    row.onkeydown = (e) => { if (e.key === "Enter") { pick(); loadSelected(); } };
+    box.appendChild(row);
+  }
+  $("trialCount").textContent = `${rows.length} of ${allTrials.length} trials`;
 }
+function loadSelected() { if (selTrial != null) send({ cmd: "load_g0", ordinal: selTrial }); }
 async function initTrials() {
-  try {
-    allTrials = await (await fetch("/api/g0")).json();
-  } catch (e) { log("G0 index unavailable: " + e, "error"); return; }
-  const distinct = (key) => [...new Set(allTrials.map((r) => String(r[key])))].sort();
-  fill($("fAxis"), [""].concat(distinct("axis")), ["any"].concat(distinct("axis")));
-  fill($("fObject"), [""].concat(distinct("object")), ["any"].concat(distinct("object")));
-  updateLevels();
-  await loadTrials();
+  try { allTrials = await (await fetch("/api/g0")).json(); } catch (e) { log("G0 index unavailable: " + e, "error"); return; }
+  const distinct = (k) => [...new Set(allTrials.map((r) => String(r[k])))].sort();
+  fill($("fAxis"), [""].concat(distinct("axis")), ["any axis"].concat(distinct("axis")));
+  fill($("fObject"), [""].concat(distinct("object")), ["any object"].concat(distinct("object")));
+  updateLevels(); await loadTrials();
 }
 function updateLevels() {
   const axis = $("fAxis").value;
   const levels = [...new Set(allTrials.filter((r) => !axis || r.axis === axis).map((r) => String(r.level)))].sort();
-  fill($("fLevel"), [""].concat(levels), ["any"].concat(levels));
+  fill($("fLevel"), [""].concat(levels), ["any level"].concat(levels));
+}
+function setSource(s) {
+  source = s; $("srcBench").setAttribute("aria-pressed", s === "g0"); $("srcRandom").setAttribute("aria-pressed", s === "random");
+  $("benchBox").classList.toggle("hidden", s !== "g0"); $("randomBox").classList.toggle("hidden", s !== "random");
 }
 
-// ---- events from the controller
+// ---------- scene
+function badge(cls, text) { return el("span", "badge " + cls, text); }
 function showScene(s) {
-  scene = s;
-  heldOut = s.held_out || heldOut;
-  const objects = s.objects, label = s.label;
-  $("sceneLabel").textContent = label;
-  $("centreLabel").textContent = label;
-  fill($("tObject"), objects); fill($("rObject"), objects);
-  $("tObject").value = s.object; $("rObject").value = s.object;
-  fillBins($("tObject"), $("tBin")); fillBins($("rObject"), $("rBin"));
-  $("tBin").value = s.bin; $("rBin").value = s.bin;
-  if (s.source === "random") $("seed").value = s.seed_used;
-  if (s.source === "g0" && s.recorded) {
-    const r = s.recorded;
-    $("recorded").textContent = `A4 recorded: ${r.task_success ? "success" : r.cause} (${r.outcome}), ${r.ticks} ticks` +
-      (r.disturbance_fired ? `, disturbance at tick ${r.disturbance_tick}` : "");
-    $("recordedVideo").src = `/api/g0/${s.ordinal}/video`;
+  scene = s; heldOut = s.held_out || heldOut; selObj = s.object; selBin = s.bin; afterEpisode = false;
+  $("sceneTitle").textContent = s.source === "g0" ? `Benchmark ${pad(s.ordinal)} · ${s.object} → ${s.bin}` : `Random scene · seed ${s.seed_used}`;
+  const badges = $("sceneBadges"); badges.innerHTML = "";
+  if (s.source === "g0") badges.append(badge("bench", s.label.split(" · ")[1] || "G0"));
+  else badges.append(badge("unverified", "training-distribution look · unverified layout"));
+  if (isHeldOut(s.object, s.bin)) badges.append(badge("heldout", "held out pair"));
+  if (s.source === "random") { $("seed").value = s.seed_used; setSource("random"); }
+  if (state === "idle") { $("caption").textContent = s.instruction; $("judged").textContent = `judged: ${s.object} → ${s.bin}`; }
+  $("emptyStage").classList.add("hidden");
+  const r = s.recorded;
+  if (s.source === "g0" && r) {
+    $("recOutcome").textContent = r.task_success ? "success" : r.cause.replace("_", " ");
+    $("recOutcome").className = "outcome " + (r.task_success ? "ok" : "bad");
+    $("recordedVideo").poster = `/api/g0/${s.ordinal}/poster`; $("recordedVideo").src = `/api/g0/${s.ordinal}/video#t=0.1`;
+    const facts = $("recFacts"); facts.innerHTML = "";
+    const add = (k, v) => facts.append(el("dt", null, k), el("dd", null, v));
+    add("trial", `${pad(s.ordinal)} · ${s.label.split(" · ")[1]}`); add("instruction", s.instruction);
+    add("outcome", r.task_success ? "success" : `${r.outcome} · ${CAUSES[r.cause] || r.cause}`); add("ticks", `${r.ticks} of ${s.max_ticks}`);
+    if (r.disturbance_fired) add("disturbance", `fired at tick ${r.disturbance_tick}`);
     $("recordedBox").classList.remove("hidden");
-  } else {
-    $("recordedBox").classList.add("hidden");
-    $("recordedVideo").removeAttribute("src");
+  } else { $("recordedBox").classList.add("hidden"); $("recordedVideo").removeAttribute("src"); }
+  hideVerdict(); renderComposer();
+  if (state === "idle") {
+    $("live").removeAttribute("src"); $("emptyStage").classList.remove("hidden");
+    $("emptyText").innerHTML = "<b>Scene ready.</b>The cameras go live when the episode starts.";
+    series = []; seriesEpisode = null; disturbTick = null; maxTicks = s.max_ticks; judgedBin = s.bin;
+    for (const id of ["rTick", "rSim", "rWall", "rLift", "rGripper", "rStreak"]) $(id).textContent = "–";
+    drawChart();
   }
 }
+
+// ---------- live frame and chart
+function fmtWall(s) { return s == null ? "–" : s.toFixed(3) + '<small> s</small>'; }
 function showFrame(f) {
-  $("rTick").textContent = `${f.tick} / ${f.max_ticks}`;
-  $("rSim").textContent = `${f.sim_seconds.toFixed(2)} s`;
-  $("rWall").textContent = f.wall_seconds_per_tick == null ? "–" : `${f.wall_seconds_per_tick.toFixed(3)} s/tick`;
+  if (f.episode !== seriesEpisode) { seriesEpisode = f.episode; series = []; }
+  maxTicks = f.max_ticks; judgedBin = f.judged_against[1];
+  series.push([f.tick, f.lift_m == null ? 0 : f.lift_m, f.gripper_open, f.streak, f.other_lift_m == null ? 0 : f.other_lift_m]);
+  $("rTick").innerHTML = `${f.tick}<small> / ${f.max_ticks}</small>`;
+  $("rSim").innerHTML = `${f.sim_seconds.toFixed(1)}<small> s</small>`;
+  $("rWall").innerHTML = fmtWall(f.wall_seconds_per_tick);
+  $("rLift").innerHTML = f.lift_m == null ? "–" : `${(f.lift_m * 100).toFixed(1)}<small> cm</small>`;
   $("rGripper").textContent = f.gripper_open == null ? "–" : (f.gripper_open ? "open" : "closed");
-  $("rStreak").textContent = `${f.streak} / ${f.streak_needed}`;
-  $("rInstr").textContent = f.instruction;
-  $("rJudged").textContent = f.judged_against.join(" → ");
-  $("rEpisode").textContent = f.episode;
-  $("rMode").innerHTML = f.mode === "raw" ? '<span class="badge raw">untrained wording</span>' : "";
+  $("rStreak").innerHTML = `${f.streak}<small> / ${f.streak_needed}</small>`;
+  $("caption").textContent = f.instruction;
+  $("judged").textContent = `judged: ${f.judged_against.join(" → ")}`;
+  drawChart(f.streak_needed);
+}
+function drawChart(streakNeeded = 30) {
+  const c = $("chart"), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = r.width * dpr; c.height = r.height * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const css = getComputedStyle(document.documentElement), v = (n) => css.getPropertyValue(n).trim();
+  const W = r.width, H = r.height, L = 64, R = 14, T = 14, axisH = 18, laneH = 7, gap = 6;
+  const x = (t) => L + (W - L - R) * Math.min(t, maxTicks) / maxTicks;
+  const streakY = H - axisH - laneH, gripY = streakY - gap - laneH, liftB = gripY - 12, liftT = T + 4;
+  const top = 0.3, y = (m) => liftT + (liftB - liftT) * (1 - Math.min(Math.max(m, 0), top) / top);
+  const lift = judgedBin === "orange" ? v("--bin-orange") : "#6f93ff";
+  g.font = "500 10px Plex Mono, monospace"; g.textBaseline = "middle"; g.lineWidth = 1;
+  g.strokeStyle = v("--stage-line"); g.fillStyle = v("--stage-ink-3");
+  for (const m of [0, 0.1, 0.2, 0.3]) { g.beginPath(); g.moveTo(L, Math.round(y(m)) + .5); g.lineTo(W - R, Math.round(y(m)) + .5); g.stroke(); g.fillText(`${m * 100 | 0} cm`, L - 40, y(m)); }
+  g.fillText("grip", 12, gripY + laneH / 2); g.fillText("streak", 12, streakY + laneH / 2);
+  g.fillStyle = v("--stage-3"); g.fillRect(L, gripY, W - L - R, laneH); g.fillRect(L, streakY, W - L - R, laneH);
+  g.fillStyle = v("--stage-ink-3"); g.textAlign = "center";
+  for (let t = 0; t <= maxTicks; t += 150) g.fillText(String(t), x(t), H - axisH / 2 + 2);
+  g.textAlign = "left";
+  // legend
+  g.fillStyle = v("--stage-ink-3"); g.fillRect(W - R - 330, T - 1, 14, 2); g.fillStyle = v("--stage-ink-2"); g.fillText("other objects", W - R - 310, T);
+  g.fillStyle = lift; g.fillRect(W - R - 210, T - 1, 14, 2); g.fillStyle = v("--stage-ink-2"); g.fillText("target lift", W - R - 190, T);
+  g.fillStyle = v("--stage-ink-2"); g.fillRect(W - R - 118, T - 3, 8, 6); g.fillText("closed", W - R - 104, T);
+  g.fillStyle = v("--ok"); g.fillRect(W - R - 56, T - 3, 8, 6); g.fillStyle = v("--stage-ink-2"); g.fillText("in bin", W - R - 42, T);
+  if (disturbTick != null && disturbTick <= maxTicks) {
+    g.fillStyle = v("--warn"); g.fillRect(x(disturbTick) - 1, liftT, 2, streakY + laneH - liftT);
+    g.fillText("disturbance", x(disturbTick) + 5, liftT + 6);
+  }
+  if (!series.length) return;
+  const runs = (test, yy, colour) => {
+    g.fillStyle = colour; let from = null;
+    for (let i = 0; i <= series.length; i++) {
+      const on = i < series.length && test(series[i]);
+      if (on && from == null) from = series[i][0];
+      if (!on && from != null) { const to = series[i - 1][0]; g.fillRect(x(from), yy, Math.max(2, x(to) - x(from)), laneH); from = null; }
+    }
+  };
+  runs((s) => s[2] === false, gripY, v("--stage-ink-2"));
+  runs((s) => s[3] > 0, streakY, v("--ok"));
+  const grad = g.createLinearGradient(0, liftT, 0, liftB); grad.addColorStop(0, lift + "55"); grad.addColorStop(1, lift + "00");
+  g.beginPath(); series.forEach(([t, m], i) => i ? g.lineTo(x(t), y(m)) : g.moveTo(x(t), y(m)));
+  g.lineTo(x(series[series.length - 1][0]), liftB); g.lineTo(x(series[0][0]), liftB); g.closePath(); g.fillStyle = grad; g.fill();
+  g.beginPath(); series.forEach((p, i) => i ? g.lineTo(x(p[0]), y(p[4])) : g.moveTo(x(p[0]), y(p[4])));
+  g.strokeStyle = v("--stage-ink-3"); g.lineWidth = 1.5; g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]);
+  g.beginPath(); series.forEach(([t, m], i) => i ? g.lineTo(x(t), y(m)) : g.moveTo(x(t), y(m)));
+  g.strokeStyle = lift; g.lineWidth = 2; g.lineJoin = "round"; g.stroke();
+  const [t, m] = series[series.length - 1]; g.fillStyle = "#fff"; g.beginPath(); g.arc(x(t), y(m), 3.2, 0, 7); g.fill();
+}
+window.addEventListener("resize", () => drawChart());
+
+// ---------- verdict
+function hideVerdict() { $("verdict").className = "verdict"; }
+function showVerdict(e) {
+  const ok = e.task_success, interrupted = e.outcome === "interrupted";
+  $("vMark").innerHTML = `<svg><use href="#i-${interrupted ? "stop" : ok ? "check" : "warn"}"/></svg>`;
+  $("vBig").textContent = interrupted ? "INTERRUPTED" : ok ? "SUCCESS" : "FAILURE";
+  const why = ok ? "placed and held 30 ticks" : (CAUSES[e.cause] || e.cause) +
+    (e.cause === "wrong_object" && e.first_lifted ? ` (${e.first_lifted.replace("_", " ")})` : "");
+  $("vSub").textContent = `${why} · ${e.ticks} of ${e.max_ticks} ticks`;
+  const m = e.recorded_match; $("vMatch").innerHTML = "";
+  if (m) {
+    $("vMatch").append(el("b", m.equal ? "eq" : "ne", m.equal ? "Matches the recorded run" : "Differs from the recorded run"),
+      el("span", null, `A4: ${m.recorded.task_success ? "success" : m.recorded.cause.replace("_", " ")} · ${m.recorded.ticks} ticks`));
+  } else if (e.mode === "raw") $("vMatch").append(el("b", null, "Untrained wording"), el("span", null, "one run · an anecdote"));
+  else if (e.parent) $("vMatch").append(el("b", null, `Continues ${e.parent}`), el("span", null, "from the same physical state"));
+  else $("vMatch").classList.add("hidden");
+  if ($("vMatch").childNodes.length) $("vMatch").classList.remove("hidden");
+  $("verdict").className = "verdict show " + (interrupted ? "neutral" : ok ? "ok" : "bad");
+}
+
+// ---------- episode list
+function renderEpisodes() {
+  const box = $("episodes"); box.innerHTML = "";
+  if (!episodes.length) { box.append(el("div", "empty-note", "Each run is saved with its video, trace and instruction.")); return; }
+  for (const ep of [...episodes].reverse()) {
+    const row = el("div", "ep" + (ep.parent ? " child" : "") + (ep.live ? " live" : ""));
+    const txt = el("div", "txt"); txt.append(el("div", "ins", ep.instruction));
+    txt.append(el("div", "meta", (ep.mode === "raw" ? "free text · " : "") + (ep.parent ? `continues ${ep.parent} · ` : "") + (ep.live ? "running…" : `${ep.ticks} ticks` + (ep.task_success ? "" : ` · ${CAUSES[ep.cause] || ep.cause}`))));
+    const o = ep.live ? el("span", "outcome", "live") : el("span", "outcome " + (ep.task_success ? "ok" : "bad"), ep.task_success ? "success" : ep.outcome);
+    row.append(el("span", "n", ep.folder), txt, o); box.append(row);
+  }
+  const done = episodes.filter((x) => !x.live), wins = done.filter((x) => x.task_success).length;
+  $("epCount").textContent = done.length ? `${wins} / ${done.length} succeeded` : "";
+}
+
+// ---------- events
+function setState(s) {
+  state = s; $("statePill").className = "state-pill " + s;
+  $("stateText").textContent = s === "running" ? "live" : s; syncButtons();
 }
 function onEvent(e) {
   switch (e.type) {
     case "frame": showFrame(e); return;
     case "scene": showScene(e); log(`scene: ${e.label}`); return;
-    case "policy": $("policyState").textContent = `${e.label}: ${e.state}`; log(`policy ${e.key} ${e.state}`); loadPolicies(); return;
+    case "policy": $("policyState").textContent = e.state; log(`policy ${e.key} ${e.state}`); loadPolicies(); return;
     case "status":
-      $("rState").textContent = e.state;
       if (e.scene) showScene(e.scene);
-      if (e.policy) $("policyState").textContent = `${e.policy}: loaded`;
-      if (e.state === "running" && e.instruction) log(`episode ${e.episode}: "${e.instruction}"` + (e.parent ? ` (continues ${e.parent})` : ""));
+      if (e.policy) $("policyState").textContent = "loaded";
+      if (e.state === "running" && e.episode && !episodes.some((x) => x.folder === e.episode)) {
+        hideVerdict(); series = []; seriesEpisode = e.episode; disturbTick = null;
+        episodes.push({ folder: e.episode, instruction: e.instruction, mode: e.mode, parent: e.parent, live: true });
+        renderEpisodes(); log(`episode ${e.episode}: "${e.instruction}"` + (e.parent ? ` (continues ${e.parent})` : ""));
+      }
+      if (e.state) setState(e.state === "busy" ? "running" : e.state);
       return;
-    case "episode_end":
-      $("lastEpisode").textContent = `${e.folder}: ${e.outcome}, ${e.cause}, ${e.ticks} ticks · judged against ${e.judged_against.join(" → ")}`;
-      log(`episode ${e.folder} ended: ${e.outcome} (${e.cause}, ${e.ticks} ticks)`);
-      return;
+    case "episode_end": {
+      const ep = episodes.find((x) => x.folder === e.folder) || {};
+      Object.assign(ep, e, { live: false }); if (!episodes.includes(ep)) episodes.push(ep);
+      if (e.disturbance_fired) { disturbTick = e.disturbance_tick; drawChart(); }
+      afterEpisode = true; renderEpisodes(); showVerdict(e);
+      log(`episode ${e.folder} ended: ${e.outcome} (${e.cause}, ${e.ticks} ticks)`); return;
+    }
     case "error": log("error: " + e.message, "error"); return;
     default: log(JSON.stringify(e));
   }
@@ -230,36 +611,31 @@ function onEvent(e) {
 function connect() {
   socket = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
   socket.binaryType = "blob";
-  socket.onopen = () => log("connected");
+  socket.onopen = () => { $("connDot").className = "dot on"; $("connText").textContent = "connected"; log("connected"); };
   socket.onmessage = (m) => {
     if (typeof m.data === "string") { onEvent(JSON.parse(m.data)); return; }
-    const url = URL.createObjectURL(m.data);
-    $("live").src = url;
-    if (liveUrl) URL.revokeObjectURL(liveUrl);
-    liveUrl = url;
+    const url = URL.createObjectURL(m.data); $("live").src = url; if (liveUrl) URL.revokeObjectURL(liveUrl); liveUrl = url;
+    $("emptyStage").classList.add("hidden");
   };
-  socket.onclose = () => { log("disconnected; retrying", "error"); setTimeout(connect, 1000); };
+  socket.onclose = () => { $("connDot").className = "dot off"; $("connText").textContent = "reconnecting"; setTimeout(connect, 1000); };
 }
 
-// ---- wiring
-document.querySelectorAll("input[name=source]").forEach((r) => r.onchange = () => {
-  const g0 = document.querySelector("input[name=source]:checked").value === "g0";
-  $("g0Box").classList.toggle("hidden", !g0); $("randomBox").classList.toggle("hidden", g0);
-});
+// ---------- wiring
+$("srcBench").onclick = () => setSource("g0"); $("srcRandom").onclick = () => setSource("random");
+$("modeTemplate").onclick = () => setMode("template"); $("modeRaw").onclick = () => setMode("raw");
 for (const id of ["fLevel", "fObject", "fOutcome"]) $(id).onchange = loadTrials;
 $("fAxis").onchange = () => { updateLevels(); loadTrials(); };
-$("tObject").onchange = () => fillBins($("tObject"), $("tBin"));
-$("rObject").onchange = () => fillBins($("rObject"), $("rBin"));
 $("loadPolicy").onclick = () => send({ cmd: "load_policy", key: $("policy").value });
-$("loadG0").onclick = () => { if ($("trials").value) send({ cmd: "load_g0", ordinal: Number($("trials").value) }); };
+$("loadG0").onclick = loadSelected;
 $("draw").onclick = () => send({ cmd: "load_random", seed: Number($("seed").value) });
 $("start").onclick = () => send({ cmd: "start", ...instruction() });
 $("send").onclick = () => send({ cmd: "instruct", ...instruction() });
-for (const cmd of ["pause", "resume", "restart", "stop"]) $(cmd).onclick = () => send({ cmd });
+$("pause").onclick = () => send({ cmd: state === "paused" ? "resume" : "pause" });
+$("restart").onclick = () => send({ cmd: "restart" });
+$("stop").onclick = () => send({ cmd: "stop" });
+$("rawText").onkeydown = (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) (state === "running" ? $("send") : $("start")).click(); };
 
-loadPolicies();
-initTrials();
-connect();
+loadPolicies(); initTrials(); connect(); drawChart();
 </script>
 </body>
 </html>

@@ -84,6 +84,9 @@ class Routes(AppCase):
             self.assertIn(label, page.text)
         policies = self.client.get("/api/policies").json()
         self.assertEqual([p["key"] for p in policies], ["g2_189290"])
+        font = self.client.get("/static/fonts/plex-sans-400.woff2")
+        self.assertEqual(font.status_code, 200)
+        self.assertEqual(font.content[:4], b"wOF2")
 
     def test_g0_filter(self):
         rows = self.client.get("/api/g0", params=dict(axis="distractors")).json()
@@ -95,6 +98,7 @@ class Routes(AppCase):
         video = self.client.get("/api/g0/4/video")
         self.assertEqual((video.status_code, video.content), (200, b"video\x04"))
         self.assertEqual(self.client.get("/api/g0/9/video").status_code, 404)
+        self.assertEqual(self.client.get("/api/g0/4/poster").status_code, 404)  # the fixture's video is not decodable
 
 
 class Socket(AppCase):

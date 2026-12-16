@@ -14,6 +14,44 @@ Three questions, one per programme:
 
 ---
 
+## Watch it run: G2 in the live GUI
+
+Recorded in the [live GUI](experiments/live_gui/README.md), a browser viewer that runs G2 (X-VLA, arm A4, checkpoint 189,290) in the
+evaluator's own render, act, step loop. Benchmark trials are G0's, run exactly as evaluated, and the page checks each outcome against
+A4's recorded run (a headless parity check found 3 of 3 trials bit-equal). Setup and verdicts play at real speed; the motion between
+them is sped up, with a "×N speed" badge on screen. **These are single runs from a viewer: anecdotes that illustrate the reported
+numbers, not results.**
+
+**1 · Benchmark success.** G0 #0001, nominal: *put the can in the blue bin*. Success in 344 ticks, the same as A4's recorded run.
+
+<!-- drop 01-benchmark-success.mp4 here -->
+
+**2 · Benchmark failure.** G0 #0310, five distractors: *put the lemon in the blue bin*. The lemon never moves. G2 lifts `egg_lime`
+17.5 cm instead (the dashed trace): a lime-green egg-shaped distractor, a lemon look-alike. `wrong_object` after 900 ticks, the same
+as A4's recorded run. Distractors are the axis on which A4 drops 2.1 points ([results](docs/RESULTS.md)).
+
+<!-- drop 02-benchmark-failure.mp4 here -->
+
+**3 · Recovery after a drop.** G0 #0006, disturbance `drop`: the gripper is forced open mid-carry at tick 167. G2 regrasps the can
+and places it: success in 477 ticks, the same as A4's recorded run.
+
+<!-- drop 03-disturbance-recovery.mp4 here -->
+
+**4 · Two tasks, chained.** A random scene from G1's generator (seed 42, training-distribution look): *put the can in the blue bin*
+(success, 339 ticks), then *put the cereal in the orange bin* from where the first task ended (success, 513 ticks).
+
+<!-- drop 04-chained-tasks.mp4 here -->
+
+**5 · Wording matters.** The same scene twice: the trained template *put the can in the blue bin* succeeds in 339 ticks. With the
+untrained wording *grab the red can and drop it into the blue box*, G2 lifts the can 19.1 cm. The can then falls back to the table,
+and the gripper is still closed at the 900-tick timeout (the evaluator's `timeout_carrying`: target lifted first, not in a bin,
+gripper closed). Every policy here was trained on one instruction template; see the language-robustness item in [TODO.md](TODO.md).
+
+<!-- drop 05-language-probe.mp4 here -->
+
+---
+
+
 ## Results at a glance
 
 Every number with its protocol and caveats: [docs/RESULTS.md](docs/RESULTS.md). The longer write-ups behind each line: [docs/PROJECT_HISTORY.md](docs/PROJECT_HISTORY.md). One training seed per arm throughout.

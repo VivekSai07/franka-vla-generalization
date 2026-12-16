@@ -299,6 +299,10 @@ class Controller:
         adapter = RawInstructionAdapter(self.policy) if trial.get("instruction_mode") == "raw" else self.policy
         self._paused_seconds, frame_clock = 0.0, {}
         self._episode = dict(folder=folder.name, trial=trial)
+        target_id = self.model.body(f"prop_{trial['object']}").id
+        start_z = float(self.data.xpos[target_id][2])
+        other_ids = [self.model.body(f"prop_{name}").id for name in resolved["names"] if name != trial["object"]]
+        other_start = [float(self.data.xpos[i][2]) for i in other_ids]
 
         def on_frame(images, info):
             try:
@@ -313,7 +317,9 @@ class Controller:
                     tick=int(info["tick"]), sim_seconds=float(info["sim_seconds"]), wall_seconds_per_tick=seconds,
                     instruction=info["instruction"], gripper_open=None if gripper is None else bool(gripper),
                     streak=int(info["streak"]), streak_needed=SUCCESS_TICKS, max_ticks=trial["max_ticks"], episode=folder.name,
-                    mode=trial.get("instruction_mode", "template"), judged_against=[trial["object"], trial["bin"]]))
+                    mode=trial.get("instruction_mode", "template"), judged_against=[trial["object"], trial["bin"]],
+                    lift_m=float(self.data.xpos[target_id][2]) - start_z,
+                    other_lift_m=max((float(self.data.xpos[i][2]) - z for i, z in zip(other_ids, other_start)), default=0.0)))
             except Exception:
                 log.exception("live GUI: frame callback failed; the episode continues")
 
@@ -330,4 +336,15 @@ class Controller:
         self.last_trial = result
         self._emit("episode_end", outcome=result["outcome"], task_success=result["task_success"], ticks=result["ticks"],
                    cause=result["cause"], folder=folder.name, parent=result["parent"], instruction=result["instruction"],
-                   judged_against=result["judged_against"])
+                   judged_against=result["judged_against"], mode=result.get("instruction_mode", "template"),
+                   max_ticks=result["max_ticks"], disturbance_fired=result["disturbance_fired"],
+                   disturbance_tick=result["disturbance_tick"], first_lifted=result["first_lifted"],
+                   recorded_match=self._recorded_match(disturb, result))
+
+    def _recorded_match(self, exact, result):
+        """For the scene's own trial run exactly, how the episode compares with the recorded one; otherwise None."""
+        recorded = self.scene.get("recorded") if exact else None
+        if not recorded or result["outcome"] == "interrupted":
+            return None
+        keys = ("outcome", "task_success", "ticks", "cause")
+        return dict(recorded={k: recorded[k] for k in keys}, equal=all(result[k] == recorded[k] for k in keys))

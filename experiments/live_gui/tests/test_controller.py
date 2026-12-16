@@ -233,5 +233,38 @@ class Commands(ControllerCase):
         self.assertEqual(self.episode(second)["disturb"], True)
 
 
+class Readouts(ControllerCase):
+    def test_frames_carry_the_target_lift_and_the_exact_trial_is_compared_with_its_recording(self):
+        recorded = dict(outcome="timeout", task_success=False, ticks=59, cause="never_lifted")
+        self.scene = dict(self.scene, recorded=dict(recorded, video="unused.mp4"))
+        self.load()
+        self.start_trial()
+        end = self.next_event("episode_end")
+        self.controller.join(TIMEOUT)
+        self.assertLess(abs(self.controller.latest_frame["info"]["lift_m"]), 0.01)
+        self.assertLess(abs(self.controller.latest_frame["info"]["other_lift_m"]), 0.01)
+        self.assertEqual(end["recorded_match"]["recorded"], recorded)
+        self.assertFalse(end["recorded_match"]["equal"])
+        self.assertEqual((end["ticks"], end["max_ticks"], end["disturbance_fired"], end["first_lifted"]), (60, 60, False, None))
+        self.controller.instruct("template", "can", "orange")
+        child = self.next_event("episode_end")
+        self.controller.join(TIMEOUT)
+        self.assertIsNone(child["recorded_match"])
+
+    def test_an_exact_trial_that_reproduces_the_recording_is_equal(self):
+        self.load()
+        self.start_trial()
+        first = self.next_event("episode_end")
+        self.controller.join(TIMEOUT)
+        self.assertIsNone(first["recorded_match"])
+        recorded = {k: first[k] for k in ("outcome", "task_success", "ticks", "cause")}
+        self.scene = dict(self.scene, recorded=recorded)
+        self.load()
+        self.start_trial()
+        second = self.next_event("episode_end")
+        self.controller.join(TIMEOUT)
+        self.assertEqual(second["recorded_match"], dict(recorded=recorded, equal=True))
+
+
 if __name__ == "__main__":
     unittest.main()

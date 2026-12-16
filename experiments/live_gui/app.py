@@ -12,6 +12,8 @@ import argparse
 import asyncio
 import collections
 import contextlib
+import functools
+import io
 import json
 import logging
 import os
@@ -21,7 +23,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from experiments.live_gui import scenes
 from experiments.live_gui.controller import Controller
@@ -113,6 +116,20 @@ def _filtered(rows, axis=None, level=None, obj=None, bin_colour=None, outcome=No
     return [row for row in rows if keep(row)]
 
 
+@functools.lru_cache(maxsize=64)
+def _poster(video):
+    """JPEG bytes of a recorded video's first frame, or None if it cannot be decoded."""
+    try:
+        import av
+        with av.open(video) as container:
+            frame = next(container.decode(video=0))
+        buffer = io.BytesIO()
+        frame.to_image().save(buffer, format="JPEG", quality=85)
+        return buffer.getvalue()
+    except Exception:
+        return None
+
+
 def create_app(controller, campaign=scenes.DEFAULT_CAMPAIGN):
     hub = Hub(controller)
     index_cache = {}
@@ -133,6 +150,7 @@ def create_app(controller, campaign=scenes.DEFAULT_CAMPAIGN):
                 await pump
 
     app = FastAPI(title="live GUI (viewer, not an evaluation)", lifespan=lifespan)
+    app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
     @app.get("/")
     def index():
@@ -155,6 +173,14 @@ def create_app(controller, campaign=scenes.DEFAULT_CAMPAIGN):
         if video is None or not video.is_file():
             raise HTTPException(404, f"no recorded video for trial {ordinal}")
         return FileResponse(video, media_type="video/mp4")
+
+    @app.get("/api/g0/{ordinal}/poster")
+    def g0_poster(ordinal: int):
+        rows = [row for row in g0_rows() if row["ordinal"] == ordinal]
+        jpeg = _poster(str(Path(rows[0]["folder"]) / "cameras.mp4")) if rows else None
+        if jpeg is None:
+            raise HTTPException(404, f"no poster for trial {ordinal}")
+        return Response(jpeg, media_type="image/jpeg")
 
     def execute(message):
         cmd = message.get("cmd")
