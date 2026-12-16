@@ -261,7 +261,7 @@ details.log summary::-webkit-details-marker { display: none; }
       <div class="group">
         <button class="btn primary" id="start" disabled title="Runs from the scene's initial state"><svg class="i"><use href="#i-play"/></svg>Run episode</button>
         <div class="row">
-          <button class="btn grow" id="send" disabled title="New instruction from the current physical state (ends a running episode first)"><svg class="i"><use href="#i-send"/></svg>Continue from here</button>
+          <button class="btn grow" id="send" disabled title="Continue from here: a new instruction from the current physical state (ends a running episode first)"><svg class="i"><use href="#i-send"/></svg>Continue</button>
           <button class="btn icon" id="pause" disabled title="Pause" aria-label="Pause"><svg class="i"><use href="#i-pause"/></svg></button>
           <button class="btn icon" id="restart" disabled title="Restart the scene's own trial" aria-label="Restart"><svg class="i"><use href="#i-restart"/></svg></button>
           <button class="btn icon" id="stop" disabled title="Stop" aria-label="Stop"><svg class="i"><use href="#i-stop"/></svg></button>
@@ -338,9 +338,11 @@ details.log summary::-webkit-details-marker { display: none; }
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const CAUSES = { success: "success", wrong_object: "picked the wrong object", never_lifted: "never lifted the target",
-  dropped_outside: "dropped outside the bin", timeout_carrying: "carried it, never placed", wrong_bin: "placed in the wrong bin",
-  interrupted: "interrupted", nonfinite_action: "non-finite action" };
+// The evaluator's failure classes (xvla_props_p2_eval.analysis.classify), worded as exactly what each one checks.
+const CAUSES = { success: "success", never_lifted: "nothing was lifted", wrong_object: "another object was lifted first",
+  wrong_bin: "target ended in the other bin", unstable_in_target: "target in the bin, not held still 30 ticks",
+  timeout_carrying: "target lifted; not in a bin, gripper closed at timeout", dropped_outside: "target lifted; not in a bin, gripper open",
+  interrupted: "interrupted", timeout: "timeout", nonfinite_action: "non-finite action" };
 let socket = null, scene = null, liveUrl = null, heldOut = [["milk", "blue"], ["bread", "orange"]];
 let source = "g0", mode = "template", selObj = null, selBin = null, selTrial = null, state = "idle";
 let afterEpisode = false, allTrials = [], episodes = [], series = [], seriesEpisode = null, maxTicks = 900, judgedBin = "blue", disturbTick = null, logN = 0;
@@ -546,7 +548,8 @@ function showVerdict(e) {
   const ok = e.task_success, interrupted = e.outcome === "interrupted";
   $("vMark").innerHTML = `<svg><use href="#i-${interrupted ? "stop" : ok ? "check" : "warn"}"/></svg>`;
   $("vBig").textContent = interrupted ? "INTERRUPTED" : ok ? "SUCCESS" : "FAILURE";
-  const why = ok ? "placed and held 30 ticks" : (CAUSES[e.cause] || e.cause);
+  const why = ok ? "placed and held 30 ticks" : (CAUSES[e.cause] || e.cause) +
+    (e.cause === "wrong_object" && e.first_lifted ? ` (${e.first_lifted.replace("_", " ")})` : "");
   $("vSub").textContent = `${why} · ${e.ticks} of ${e.max_ticks} ticks`;
   const m = e.recorded_match; $("vMatch").innerHTML = "";
   if (m) {

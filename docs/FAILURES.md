@@ -308,6 +308,14 @@ and result are both kept ([report](VLA_INPUTS_M3_20261105.md)).
     (b) a quarter of the pilot's `move` episodes fired at tick 0 and the pilot's expert missed three of its own bars: when the demonstrator is below its bars, the null is not about the idea; the report says so next to the figure;
     (c) the seed rule was pre-registered and triggered by the null itself (gain < 10), which is correct: no claim from one pair of seeds. Source: [GEN_G2_20261214.md](GEN_G2_20261214.md).
 
+80. **The live GUI's first verdict labels paraphrased the evaluator's failure classes, and one paraphrase said the opposite of the trace.** `timeout_carrying` was shown as
+    "carried it, never placed". `analysis.classify` actually checks only this: the target was the first object lifted, it is not in a bin at the end, and the gripper is
+    closed. In the language-probe clip the can rose 19.1 cm (tick 187), fell back to the table, and the gripper stayed closed on nothing until the timeout. Likewise,
+    "picked the wrong object" hid *which* object: in G0 #0310 it is `egg_lime`, a lemon look-alike, lifted 17.5 cm. The telemetry chart made the contradiction visible
+    before any clip was published. **Lessons:** (a) word a class as exactly what its rule tests, not as the story the name suggests; (b) read the trace before writing a
+    caption; (c) show the evidence (lift of the target and of every other object) next to the label, so a wrong label can be seen to be wrong. Source:
+    [the redesign spec](superpowers/specs/2026-12-16-live-gui-redesign-design.md).
+
 Broader lessons — every "just increment a counter" or "just leave state alone on retry" assumption in the fixed-layout pipeline broke under broad_workspace retries. Rejections need explicit cleanup for every piece of shared state (LeRobot buffer + PNG dir + attempts dir semantics + admit-count invariant). And a result is only interpretable once you know what the *absence* of the treatment scores on the same protocol.
 
 **Recurring meta-lesson — a green test suite is not evidence.** Six separate times (#10, #15, #20, #24, and twice while porting eval packages) the tests passed while the thing that actually runs was broken, because the tests exercised a *fixture*, a *constant*, the *wrong module*, or every path *except* the one the job takes. When adding a regression test, confirm it fails against the unfixed code. When forking a package, run the `symtable` undefined-name check from #24 before spending GPU time.

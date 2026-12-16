@@ -37,9 +37,14 @@ instruction, and every continuation, is `session.continuation(...)` with the dis
 the scene and runs its own trial. Raw text is recorded stripped, as the model sees it. Episodes go to `<out>/<session>/<NNN>/`,
 and every instruction used to `<out>/<session>/instructions.jsonl`. The policy (`g2_189290` by default) is loaded on the first
 Start or Load, never at import; loading another closes the previous one first. The displayed s/tick excludes paused time.
+Each frame also carries `lift_m` (the target's height above where it started) and `other_lift_m` (the highest rise of any other
+object), read from `data` on the worker thread after rendering; nothing is written. `episode_end` adds `first_lifted`,
+`disturbance_fired`/`disturbance_tick`, and `recorded_match`. That last one is set only when the scene's own G0 trial ran exactly; it
+holds the recorded `outcome`, `task_success`, `ticks` and `cause`, and whether the live run equals them.
 
-`app.py` serves the page, `/api/policies`, `/api/g0` (filter by axis, level, object, bin, outcome), `/api/g0/<ordinal>/video`
-and `/ws` (commands in as JSON; events out as JSON, frames as a `frame` JSON message followed by the JPEG). Each viewer has its
+`app.py` serves the page, `/static/*` (the IBM Plex fonts, OFL 1.1, stored here because the container is offline), `/api/policies`,
+`/api/g0` (filter by axis, level, object, bin, outcome), `/api/g0/<ordinal>/video`, `/api/g0/<ordinal>/poster` (the recording's
+first frame as a JPEG, for browsers without H.264) and `/ws` (commands in as JSON; events out as JSON, frames as a `frame` JSON message followed by the JPEG). Each viewer has its
 own sender, which reads the latest frame at most every 33 ms; a closed or failing socket ends only its own connection.
 `main()` applies the G0 worker's determinism settings (`determinism()`) before anything loads.
 
@@ -67,6 +72,21 @@ runs no training or evaluation should start.
 
 ## Using the page
 
+**Layout** (design: [the redesign spec](../../docs/superpowers/specs/2026-12-16-live-gui-redesign-design.md)):
+- **Left, the setup.** The scene (G0 benchmark list with filters and A4's recorded outcome per trial, or a random seed), then the
+  instruction (template with object and bin chips limited to the objects in the scene, or free text), then the controls.
+- **Centre, the stage.**
+  - The two cameras the policy sees, with the instruction set as a caption under them.
+  - Six readouts: tick, sim time, wall time per tick, target lift, gripper, success streak.
+  - A chart of target lift (solid, in the judged bin's colour) and the highest other object (dashed), with gripper-closed and in-bin
+    lanes. A disturbance is marked once it has fired.
+- **Right, the record.** The recorded A4 run of a G0 trial (video and facts), the episode thread with continuations indented, a
+  Policy I/O card, and the event log.
+
+**The verdict.** When an episode ends, a verdict lands on the camera view: SUCCESS, FAILURE or INTERRUPTED, with the evaluator's
+cause worded as exactly what `analysis.classify` checks. On a wrong object it also names the object lifted first. When the scene's
+own G0 trial ran exactly, the verdict also says whether the run **matches the recorded run** (outcome, ticks and cause).
+
 **Labels.**
 - **"untrained wording"**: the instruction was sent as raw text, unchanged. Every policy here was trained on one template
   (`put the {object} in the {bin} bin`), so whatever it does with other wording says nothing about language understanding. Raw
@@ -77,14 +97,13 @@ runs no training or evaluation should start.
   the layout's fault.
 - **"held out"**: one of the two object/bin pairs never collected in P2 (milk → blue, bread → orange, `HELD_OUT_PAIRS`). Marked in the
   bin dropdown and the G0 trial list.
-- **The footer**, "Live viewer — not an evaluation. Numbers here are anecdotes.", and the page title: nothing shown here is a
-  measurement. Success counts from the GUI never go into `docs/RESULTS.md` or any report.
+- **"Live viewer — not an evaluation"** in the top bar, and the page title: nothing shown here is a measurement. Success counts from the GUI never go into `docs/RESULTS.md` or any report.
 
-**Starting.** Load a G0 trial or a random scene, then Start. Start with the trial's own object, bin and template runs the trial
+**Starting.** Load a G0 trial or a random scene, then **Run episode**, which always starts from the scene's initial state. Running with the trial's own object, bin and template runs the trial
 exactly as the benchmark did (its disturbance included, `disturb: true`). Any other first instruction runs from the restored
 scene with the disturbance off (`disturb: false`). Restart restores the scene and runs its own trial.
 
-**Continuations.** The instruction never changes inside an episode. Sending a new instruction mid-episode stops the running one
+**Continuations** (**Continue**, enabled while running and after any episode). The instruction never changes inside an episode. Sending a new instruction mid-episode stops the running one
 (saved with outcome `interrupted`) and starts a new episode from the physical state the robot is in, judged against the new object and
 bin, with `parent` set to the stopped episode's folder and the disturbance off. Sending one after an episode has ended does the
 same, from where that episode left the scene. Each continuation clears the policy's action queue, so the new text takes effect on the
@@ -94,6 +113,18 @@ next tick.
 `<session>` the time of the first episode (`YYYYMMDD_HHMMSS`) and `NNN` counting from `000`. Every instruction used is appended to
 `<session>/instructions.jsonl`. `episode.json` carries `outcome`, `ticks`, `cause`, `parent`, `disturb`, `instruction_mode`
 (`template` or `raw`) and `judged_against`.
+
+## Demo clips (`demo/`)
+
+The five README clips are made by `demo/record.sh` against a running GUI:
+- `record.js` drives the page with Playwright in the local `playwright-node` image, using headless Chromium and the context's
+  `recordVideo` at 1440×900. A chapter caption is injected before each step.
+- `post.py` (in the robosuite image, PyAV) keeps setup and every verdict at real speed. It speeds up the motion between Run and
+  each verdict to at most 14 s, with a visible "×N speed" badge.
+
+Output goes to `$MAIN/outputs/live_gui/demo/final/` and is gitignored: **never commit the videos**. They are embedded in the main
+README as GitHub user attachments. Every outcome in them is the live policy's, and repeat recordings gave identical outcomes and tick
+counts.
 
 ## Parity gate (`parity.py`)
 

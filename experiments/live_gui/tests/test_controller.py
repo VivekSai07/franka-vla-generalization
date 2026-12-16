@@ -245,7 +245,7 @@ class Readouts(ControllerCase):
         self.assertLess(abs(self.controller.latest_frame["info"]["other_lift_m"]), 0.01)
         self.assertEqual(end["recorded_match"]["recorded"], recorded)
         self.assertFalse(end["recorded_match"]["equal"])
-        self.assertEqual((end["ticks"], end["max_ticks"], end["disturbance_fired"]), (60, 60, False))
+        self.assertEqual((end["ticks"], end["max_ticks"], end["disturbance_fired"], end["first_lifted"]), (60, 60, False, None))
         self.controller.instruct("template", "can", "orange")
         child = self.next_event("episode_end")
         self.controller.join(TIMEOUT)

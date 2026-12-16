@@ -66,6 +66,8 @@ asked for recordings of success and failure trials to embed in the main README, 
   physical state, and is enabled while running *and* after an episode. Disabling it after an episode had silently turned a
   chained task into a fresh start.
 - Loading a scene clears the previous frame and trace.
+- Verdict causes are worded as exactly what `analysis.classify` tests, and a wrong-object verdict names the object lifted first. The
+  first wording ("carried it, never placed" for `timeout_carrying`) contradicted the language-probe trace (FAILURES #80).
 
 ## README clips
 

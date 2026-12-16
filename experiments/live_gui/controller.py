@@ -338,7 +338,8 @@ class Controller:
                    cause=result["cause"], folder=folder.name, parent=result["parent"], instruction=result["instruction"],
                    judged_against=result["judged_against"], mode=result.get("instruction_mode", "template"),
                    max_ticks=result["max_ticks"], disturbance_fired=result["disturbance_fired"],
-                   disturbance_tick=result["disturbance_tick"], recorded_match=self._recorded_match(disturb, result))
+                   disturbance_tick=result["disturbance_tick"], first_lifted=result["first_lifted"],
+                   recorded_match=self._recorded_match(disturb, result))
 
     def _recorded_match(self, exact, result):
         """For the scene's own trial run exactly, how the episode compares with the recorded one; otherwise None."""
