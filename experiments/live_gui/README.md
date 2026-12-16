@@ -132,6 +132,22 @@ Driven from a browser with Playwright (headless Chromium) against the running co
 
 These are anecdotes from a viewer, not results. Nothing from them goes into `docs/RESULTS.md`.
 
+## Windows browser check (2026-12-16)
+
+The spec's acceptance 4, done: port 8765 forwarded through the VS Code Ports tab, with the page opened in VS Code's browser on the Windows
+machine. The websocket connected through the origin check, and the full feature set ran in session `outputs/live_gui/20261215_125208`:
+- G0 filters: distractors / five gives 46 trials, each listed with A4's recorded outcome; held-out pairs are marked.
+- Trial #310 (lemon → blue): A4 recorded `wrong_object`. The live run was also classified `wrong_object` when it was interrupted at
+  431 ticks. The recorded video played next to the live view.
+- Pause held the tick for 4 s. A mid-episode instruction gave a continuation. Restart ran the original trial again from the restored
+  scene. Stop returned the GUI to idle.
+- Random scene seed 42 (can, cereal): template "put the can in the blue bin" succeeded in 339 ticks. Chaining "put the cereal in the
+  orange bin" from the end state succeeded in 513 ticks.
+- Raw text "grab the red can and drop it into the blue box" on the same scene: the can was lifted and carried but never placed
+  (`timeout_carrying`, 900 ticks).
+
+One run each: anecdotes, not results.
+
 ## Adding a policy
 
 Add a `PolicySpec` to `REGISTRY` in `policies.py`: a `key`, a `label` for the dropdown, the `checkpoint` path as the container sees

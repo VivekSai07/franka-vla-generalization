@@ -2,7 +2,7 @@
 
 ## Where things stand (2026-12-14)
 
-- **Live GUI testing (user, 2026-12-15): built 2026-12-15, parity 3/3, live check in headless Chromium on the GPU host; acceptance 4 (Windows browser through VS Code port forwarding) open, for the user to do.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
+- **Live GUI testing (user, 2026-12-15): built 2026-12-15, parity 3/3, live check in headless Chromium on the GPU host; acceptance 4 (Windows browser through VS Code port forwarding) done 2026-12-16.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
   up a G0 benchmark trial or a fresh G1-style random scene, takes instructions, and streams the live rollout. It is a viewer, not an evaluator, and
   claims nothing. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`), [spec](docs/superpowers/specs/2026-12-15-live-gui-testing-design.md),
   [package README](experiments/live_gui/README.md). Parity gate 3/3 bit-equal against A4's recorded G0 episodes (ordinals 1, 20, 6), and a live
