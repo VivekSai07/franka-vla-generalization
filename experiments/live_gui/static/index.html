@@ -79,8 +79,8 @@ main { display: grid; grid-template-columns: 272px minmax(0, 1fr) 276px; gap: 14
 .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); height: 42px; font-size: 14px; }
 .btn.primary:hover { background: #262b33; }
 .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
-.btn.icon { width: 38px; padding: 0; }
-.grow { flex: 1; }
+.btn.icon { width: 38px; padding: 0; flex: none; }
+.grow { flex: 1; min-width: 0; }
 
 /* chips */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -237,7 +237,7 @@ details.log summary::-webkit-details-marker { display: none; }
             <input class="field mono" id="seed" type="number" value="1" min="0" aria-label="Seed">
             <button class="btn" id="draw"><svg class="i"><use href="#i-shuffle"/></svg>Draw</button>
           </div>
-          <span class="badge unverified" style="align-self:flex-start">training-distribution look · unverified layout</span>
+          <span class="badge unverified" style="align-self:flex-start; white-space: normal; line-height: 1.35">training-distribution look · unverified layout</span>
           <span class="hint">Drawn by G1's scene generator from its training pools. Not checked by the scripted expert.</span>
         </div>
       </div>
