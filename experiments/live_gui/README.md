@@ -120,7 +120,8 @@ The five README clips are made by `demo/record.sh` against a running GUI:
 - `record.js` drives the page with Playwright in the local `playwright-node` image, using headless Chromium and the context's
   `recordVideo` at 1440×900. A chapter caption is injected before each step.
 - `post.py` (in the robosuite image, PyAV) keeps setup and every verdict at real speed. It speeds up the motion between Run and
-  each verdict to at most 14 s, with a visible "×N speed" badge.
+  each verdict to at most 14 s, with a visible "×N speed" badge. Each clip opens on a 1.6 s title card (its own last frame, dimmed,
+  under its title), which GitHub's inline player shows as the preview.
 
 Output goes to `$MAIN/outputs/live_gui/demo/final/` and is gitignored: **never commit the videos**. They are embedded in the main
 README as GitHub user attachments. Every outcome in them is the live policy's, and repeat recordings gave identical outcomes and tick

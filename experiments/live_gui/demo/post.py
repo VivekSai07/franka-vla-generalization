@@ -1,7 +1,10 @@
 """Turn a raw 25 fps WebM screen recording into a README-ready MP4.
 
 Setup and every verdict play at real speed; the stretch between Run and each verdict is sped up so it lasts at most
-FAST_TARGET_S, with a visible "×N" badge while it is. Usage: python post.py raw.webm out.mp4 'MARKS-json' poster.png
+FAST_TARGET_S, with a visible "×N" badge while it is. Usage: python post.py raw.webm out.mp4 'MARKS-json' poster.png ["title" "subtitle"]
+
+With a title, the clip opens on a CARD_S title card: its own last frame, dimmed, under the title. Players that show the first frame
+as the preview (GitHub's inline player) then show that card instead of the page loading.
 """
 import json
 import sys
@@ -10,7 +13,7 @@ import av
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-FAST_TARGET_S, LEAD_S, HOLD_BEFORE_S, OUT_FPS = 14.0, 1.5, 1.0, 25
+FAST_TARGET_S, LEAD_S, HOLD_BEFORE_S, OUT_FPS, CARD_S = 14.0, 1.5, 1.0, 25, 1.6
 
 
 def font(size):
@@ -37,11 +40,27 @@ def plan(marks, duration):
     return segments
 
 
-def main(src, dst, marks_json, poster):
+def card(last, title, subtitle):
+    """The title card: the clip's last frame, dimmed, with the title and subtitle on a band."""
+    image = Image.fromarray((np.asarray(last, dtype=np.float32) * 0.35).astype(np.uint8))
+    d = ImageDraw.Draw(image)
+    big, small = font(56), font(26)
+    width = max(d.textlength(title, font=big), d.textlength(subtitle, font=small))
+    x0, y0 = (image.width - width) / 2, image.height / 2 - 70
+    d.rounded_rectangle((x0 - 48, y0 - 40, x0 + width + 48, y0 + 150), radius=18, fill=(15, 18, 23))
+    d.text((image.width / 2, y0 + 10), title, font=big, fill=(255, 255, 255), anchor="mt")
+    d.text((image.width / 2, y0 + 92), subtitle, font=small, fill=(155, 164, 176), anchor="mt")
+    return np.asarray(image)
+
+
+def main(src, dst, marks_json, poster, title=None, subtitle=""):
     marks = json.loads(marks_json)
     probe = av.open(src)
     vs = probe.streams.video[0]
-    duration = max(float(f.time) for f in probe.decode(vs))
+    duration, last = 0.0, None
+    for f in probe.decode(vs):
+        duration, last = max(duration, float(f.time)), f
+    last = last.to_ndarray(format="rgb24")
     probe.close()
     segments = plan(marks, duration)
     verdict_times = [t for k, t in marks if k == "verdict"]
@@ -56,6 +75,12 @@ def main(src, dst, marks_json, poster):
     stream.width, stream.height, stream.pix_fmt = current.width, current.height, "yuv420p"
     stream.options = {"crf": "24", "preset": "slow", "movflags": "+faststart"}
     written, saved = 0, False
+    if title:
+        frame = av.VideoFrame.from_ndarray(card(last, title, subtitle), format="rgb24")
+        for _ in range(round(CARD_S * OUT_FPS)):
+            for packet in stream.encode(frame):
+                out.mux(packet)
+            written += 1
     for start, end, speed in segments:
         t = start
         while t < end:
@@ -87,4 +112,4 @@ def main(src, dst, marks_json, poster):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:7])

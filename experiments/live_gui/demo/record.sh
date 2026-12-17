@@ -13,6 +13,13 @@ SCENARIOS=("${@:-benchmark-success benchmark-failure disturbance-recovery chaine
 read -ra SCENARIOS <<< "${SCENARIOS[*]}"
 declare -A NAME=([benchmark-success]=01-benchmark-success [benchmark-failure]=02-benchmark-failure [disturbance-recovery]=03-disturbance-recovery
                  [chained-tasks]=04-chained-tasks [language-probe]=05-language-probe)
+declare -A TITLE=([benchmark-success]="Benchmark success" [benchmark-failure]="Benchmark failure" [disturbance-recovery]="Recovery after a drop"
+                  [chained-tasks]="Two tasks, chained" [language-probe]="Wording matters")
+declare -A SUBTITLE=([benchmark-success]="G0 #0001 · nominal · matches A4's recorded run"
+                     [benchmark-failure]="G0 #0310 · five distractors · lifts a lemon look-alike"
+                     [disturbance-recovery]="G0 #0006 · gripper forced open mid-carry"
+                     [chained-tasks]="random scene, seed 42 · second task from the end state"
+                     [language-probe]="same scene · trained template vs untrained wording")
 mkdir -p "$OUT/raw" "$OUT/final"
 curl -fs http://127.0.0.1:8765/api/policies >/dev/null || { echo "the live GUI is not answering on 127.0.0.1:8765" >&2; exit 2; }
 for s in "${SCENARIOS[@]}"; do
@@ -24,6 +31,6 @@ for s in "${SCENARIOS[@]}"; do
   if echo "$log" | grep -q FAILED; then echo "$s failed; not post-processed" >&2; continue; fi
   marks=$(echo "$log" | sed -n 's/^MARKS //p'); video=$(echo "$log" | sed -n 's|^VIDEO /out/||p')
   docker run --rm --network none --user "$(id -u):$(id -g)" -v "$HERE:/demo:ro" -v "$OUT:/out" --entrypoint python "$ROB" \
-    /demo/post.py "/out/$video" "/out/final/${NAME[$s]}.mp4" "$marks" "/out/final/${NAME[$s]}.png"
+    /demo/post.py "/out/$video" "/out/final/${NAME[$s]}.mp4" "$marks" "/out/final/${NAME[$s]}.png" "${TITLE[$s]}" "${SUBTITLE[$s]}"
 done
 ls -la "$OUT/final"
