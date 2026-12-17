@@ -25,22 +25,30 @@ numbers, not results.**
 **1 · Benchmark success.** G0 #0001, nominal: *put the can in the blue bin*. Success in 344 ticks, the same as A4's recorded run.
 
 <!-- drop 01-benchmark-success.mp4 here -->
+https://github.com/user-attachments/assets/0576fe8f-d6c5-4c60-bb52-bde956ed5ba0
+
 
 **2 · Benchmark failure.** G0 #0310, five distractors: *put the lemon in the blue bin*. The lemon never moves. G2 lifts `egg_lime`
 17.5 cm instead (the dashed trace): a lime-green egg-shaped distractor, a lemon look-alike. `wrong_object` after 900 ticks, the same
 as A4's recorded run. Distractors are the axis on which A4 drops 2.1 points ([results](docs/RESULTS.md)).
 
 <!-- drop 02-benchmark-failure.mp4 here -->
+https://github.com/user-attachments/assets/842b6bcf-1f5e-45f9-95fe-24f3cb681f0a
+
 
 **3 · Recovery after a drop.** G0 #0006, disturbance `drop`: the gripper is forced open mid-carry at tick 167. G2 regrasps the can
 and places it: success in 477 ticks, the same as A4's recorded run.
 
 <!-- drop 03-disturbance-recovery.mp4 here -->
+https://github.com/user-attachments/assets/1d1fb230-7b94-4688-939a-3eecd9572b18
+
 
 **4 · Two tasks, chained.** A random scene from G1's generator (seed 42, training-distribution look): *put the can in the blue bin*
 (success, 339 ticks), then *put the cereal in the orange bin* from where the first task ended (success, 513 ticks).
 
 <!-- drop 04-chained-tasks.mp4 here -->
+https://github.com/user-attachments/assets/6c26a526-68a6-447c-8e60-663bcca1518e
+
 
 **5 · Wording matters.** The same scene twice: the trained template *put the can in the blue bin* succeeds in 339 ticks. With the
 untrained wording *grab the red can and drop it into the blue box*, G2 lifts the can 19.1 cm. The can then falls back to the table,
@@ -48,6 +56,8 @@ and the gripper is still closed at the 900-tick timeout (the evaluator's `timeou
 gripper closed). Every policy here was trained on one instruction template; see the language-robustness item in [TODO.md](TODO.md).
 
 <!-- drop 05-language-probe.mp4 here -->
+https://github.com/user-attachments/assets/6753b40f-325e-46d0-a3f3-7b9a739a6a99
+
 
 ---
 
