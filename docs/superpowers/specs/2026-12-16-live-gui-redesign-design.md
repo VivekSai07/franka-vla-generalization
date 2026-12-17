@@ -82,4 +82,5 @@ every outcome is the live policy's.
 5. Random scene, seed 42: template wording against untrained wording.
 
 **Hosting (user's choice):** GitHub user attachments. Nothing goes into git; the repo rule against committed generated videos
-stands. The README carries one drop slot per clip.
+stands. The README carries one attachment link per clip (embedded 2026-12-17). Each clip opens on a 1.6 s title card, so GitHub's
+preview shows its title rather than the page loading.

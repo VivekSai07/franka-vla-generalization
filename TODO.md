@@ -2,7 +2,7 @@
 
 ## Where things stand (2026-12-14)
 
-- **Live GUI testing (user, 2026-12-15): built 2026-12-15, parity 3/3, live check in headless Chromium on the GPU host; acceptance 4 (Windows browser through VS Code port forwarding) done 2026-12-16. Redesigned 2026-12-16 ([spec](docs/superpowers/specs/2026-12-16-live-gui-redesign-design.md)); five README demo clips recorded (`experiments/live_gui/demo/record.sh`, output in `outputs/live_gui/demo/final/`). Open: the user uploads them as GitHub attachments into the README's five drop slots.** A browser page that loads a trained policy (G2/A4 189,290 first), sets
+- **Live GUI testing (user, 2026-12-15): built 2026-12-15, parity 3/3, live check in headless Chromium on the GPU host; acceptance 4 (Windows browser through VS Code port forwarding) done 2026-12-16. Redesigned 2026-12-16 ([spec](docs/superpowers/specs/2026-12-16-live-gui-redesign-design.md)); five README demo clips recorded (`experiments/live_gui/demo/record.sh`, output in `outputs/live_gui/demo/final/`). Embedded in the README as GitHub attachments 2026-12-17 (the title-card versions).** A browser page that loads a trained policy (G2/A4 189,290 first), sets
   up a G0 benchmark trial or a fresh G1-style random scene, takes instructions, and streams the live rollout. It is a viewer, not an evaluator, and
   claims nothing. Branch `feat/live-gui` (worktree `.worktrees/feat-live-gui`), [spec](docs/superpowers/specs/2026-12-15-live-gui-testing-design.md),
   [package README](experiments/live_gui/README.md). Parity gate 3/3 bit-equal against A4's recorded G0 episodes (ordinals 1, 20, 6), and a live
